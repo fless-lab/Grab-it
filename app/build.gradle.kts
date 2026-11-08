@@ -34,11 +34,13 @@ android {
     signingConfigs {
         create("release") {
             val ksFile = file("../keystore/grabit-release.jks")
-            if (ksFile.exists()) {
+            val ksPass = System.getenv("GRABIT_KS_PASS")
+            val keyPass = System.getenv("GRABIT_KEY_PASS")
+            if (ksFile.exists() && ksPass != null && keyPass != null) {
                 storeFile = ksFile
-                storePassword = System.getenv("GRABIT_KS_PASS") ?: "grabit2026"
+                storePassword = ksPass
                 keyAlias = "grabit"
-                keyPassword = System.getenv("GRABIT_KEY_PASS") ?: "grabit2026"
+                keyPassword = keyPass
             }
         }
     }
@@ -47,7 +49,10 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            signingConfig = signingConfigs.getByName("release")
+            val releaseSigning = signingConfigs.getByName("release")
+            if (releaseSigning.storeFile != null) {
+                signingConfig = releaseSigning
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -64,10 +69,20 @@ android {
         jvmTarget = "17"
     }
 
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+    }
+
+    sourceSets["androidTest"].assets.srcDir("$projectDir/schemas")
+
     buildFeatures {
         compose = true
         buildConfig = true
     }
+}
+
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
 }
 
 dependencies {
@@ -133,4 +148,14 @@ dependencies {
 
     // Gson
     implementation(libs.gson)
+
+    // Testing
+    testImplementation(libs.junit)
+    testImplementation(libs.coroutines.test)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
+    testImplementation(libs.room.testing)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(libs.room.testing)
 }
