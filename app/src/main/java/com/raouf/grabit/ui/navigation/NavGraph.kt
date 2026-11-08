@@ -117,7 +117,7 @@ fun GrabitNavGraph(
                 onDownloadClick = { download ->
                     val isIncomplete = download.status in listOf(
                         DownloadStatus.DOWNLOADING, DownloadStatus.PAUSED,
-                        DownloadStatus.WAITING_NETWORK, DownloadStatus.QUEUED,
+                        DownloadStatus.WAITING, DownloadStatus.QUEUED,
                         DownloadStatus.FAILED,
                     )
                     if (isIncomplete && !download.isAudioOnly) {
@@ -175,7 +175,7 @@ fun GrabitNavGraph(
                 onDownloadClick = { download ->
                     val isIncomplete = download.status in listOf(
                         DownloadStatus.DOWNLOADING, DownloadStatus.PAUSED,
-                        DownloadStatus.WAITING_NETWORK, DownloadStatus.QUEUED,
+                        DownloadStatus.WAITING, DownloadStatus.QUEUED,
                         DownloadStatus.FAILED,
                     )
                     if (isIncomplete && !download.isAudioOnly) {

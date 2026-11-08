@@ -237,7 +237,7 @@ fun DownloadCard(
             }
 
             // Waiting for network indicator
-            if (download.status == DownloadStatus.WAITING_NETWORK) {
+            if (download.status == DownloadStatus.WAITING) {
                 Spacer(Modifier.height(4.dp))
                 Text(
                     text = "Waiting for network \u00B7 ${(download.progress * 100).toInt()}%",
@@ -283,7 +283,7 @@ fun DownloadCard(
                     )
                 }
             }
-            DownloadStatus.WAITING_NETWORK -> {
+            DownloadStatus.WAITING -> {
                 IconButton(onClick = onResume, modifier = Modifier.size(36.dp)) {
                     Icon(
                         Icons.Rounded.Refresh,

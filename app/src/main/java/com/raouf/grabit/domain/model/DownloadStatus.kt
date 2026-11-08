@@ -1,11 +1,13 @@
 package com.raouf.grabit.domain.model
 
 enum class DownloadStatus {
-    EXTRACTING,
     QUEUED,
+    EXTRACTING,
     DOWNLOADING,
-    PAUSED,
-    WAITING_NETWORK,
+    POST_PROCESSING,
+    FINALIZING,
     COMPLETED,
+    PAUSED,
+    WAITING,
     FAILED
 }

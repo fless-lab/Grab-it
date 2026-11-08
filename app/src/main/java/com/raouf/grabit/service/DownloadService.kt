@@ -265,7 +265,7 @@ class DownloadService : Service() {
                 // Don't notify for paused (user action) or waiting_network (auto-resumes)
                 val current = repository.getById(id)
                 val isPaused = current?.status == com.raouf.grabit.domain.model.DownloadStatus.PAUSED
-                val isWaiting = current?.status == com.raouf.grabit.domain.model.DownloadStatus.WAITING_NETWORK
+                val isWaiting = current?.status == com.raouf.grabit.domain.model.DownloadStatus.WAITING
                 if (!isPaused && !isWaiting) {
                     val msg = com.raouf.grabit.data.downloader.ErrorParser.friendlyMessage(
                         result.exceptionOrNull()?.message

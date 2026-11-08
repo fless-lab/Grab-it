@@ -115,7 +115,7 @@ class DownloadRepository @Inject constructor(
     suspend fun markFailed(id: Long, error: String) = dao.markFailed(id, error)
 
     suspend fun setWaitingNetwork(id: Long) =
-        dao.updateStatus(id, DownloadStatus.WAITING_NETWORK.name)
+        dao.setStatus(id, DownloadStatus.WAITING.name, "NETWORK", null, null)
 
     // Safe Zone
     fun observeHidden(): Flow<List<Download>> =

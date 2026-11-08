@@ -13,7 +13,7 @@ interface DownloadDao {
     @Query("SELECT * FROM downloads WHERE isHidden = 0 ORDER BY createdAt DESC")
     fun observeAll(): Flow<List<DownloadEntity>>
 
-    @Query("SELECT * FROM downloads WHERE isHidden = 0 AND status IN ('EXTRACTING','QUEUED','DOWNLOADING','PAUSED','WAITING_NETWORK') ORDER BY createdAt DESC")
+    @Query("SELECT * FROM downloads WHERE isHidden = 0 AND status IN ('QUEUED','EXTRACTING','DOWNLOADING','POST_PROCESSING','FINALIZING','PAUSED','WAITING') ORDER BY createdAt DESC")
     fun observeActive(): Flow<List<DownloadEntity>>
 
     @Query("SELECT * FROM downloads WHERE isHidden = 0 AND status = 'COMPLETED' ORDER BY completedAt DESC")
@@ -31,7 +31,7 @@ interface DownloadDao {
     @Query("SELECT * FROM downloads WHERE id = :id")
     suspend fun getById(id: Long): DownloadEntity?
 
-    @Query("SELECT * FROM downloads WHERE status = 'WAITING_NETWORK' ORDER BY createdAt DESC")
+    @Query("SELECT * FROM downloads WHERE status = 'WAITING' ORDER BY createdAt DESC")
     suspend fun getWaitingNetwork(): List<DownloadEntity>
 
     @Query("SELECT * FROM downloads WHERE status = 'QUEUED' ORDER BY createdAt ASC")
@@ -75,4 +75,31 @@ interface DownloadDao {
 
     @Query("SELECT COALESCE(SUM(fileSize), 0) FROM downloads WHERE status = 'COMPLETED'")
     suspend fun totalDownloadedBytes(): Long
+
+    @Query("UPDATE downloads SET status = :status, waitReason = :waitReason, errorKind = :errorKind, errorMessage = :errorMessage WHERE id = :id")
+    suspend fun setStatus(id: Long, status: String, waitReason: String?, errorKind: String?, errorMessage: String?)
+
+    @Query("UPDATE downloads SET downloadedBytes = :downloaded, totalBytes = :total, progress = :progress WHERE id = :id")
+    suspend fun setBytes(id: Long, downloaded: Long, total: Long?, progress: Float)
+
+    @Query("UPDATE downloads SET workDir = :dir WHERE id = :id")
+    suspend fun setWorkDir(id: Long, dir: String)
+
+    @Query("UPDATE downloads SET attempt = attempt + 1 WHERE id = :id")
+    suspend fun incrementAttempt(id: Long)
+
+    @Query("UPDATE downloads SET attempt = 0 WHERE id = :id")
+    suspend fun resetAttempt(id: Long)
+
+    @Query("UPDATE downloads SET nextRetryAt = :at WHERE id = :id")
+    suspend fun setNextRetryAt(id: Long, at: Long?)
+
+    @Query("SELECT * FROM downloads WHERE status IN (:statuses) ORDER BY createdAt ASC")
+    suspend fun getByStatuses(statuses: List<String>): List<DownloadEntity>
+
+    @Query("SELECT * FROM downloads")
+    suspend fun getAll(): List<DownloadEntity>
+
+    @Query("UPDATE downloads SET fileMissing = :missing WHERE id = :id")
+    suspend fun setFileMissing(id: Long, missing: Boolean)
 }

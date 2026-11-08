@@ -1,0 +1,22 @@
+package com.raouf.grabit.data.db
+
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
+
+val MIGRATION_5_6 = object : Migration(5, 6) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE downloads ADD COLUMN waitReason TEXT")
+        db.execSQL("ALTER TABLE downloads ADD COLUMN errorKind TEXT")
+        db.execSQL("ALTER TABLE downloads ADD COLUMN attempt INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE downloads ADD COLUMN downloadedBytes INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE downloads ADD COLUMN totalBytes INTEGER")
+        db.execSQL("ALTER TABLE downloads ADD COLUMN workDir TEXT")
+        db.execSQL("ALTER TABLE downloads ADD COLUMN cookiesPath TEXT")
+        db.execSQL("ALTER TABLE downloads ADD COLUMN userAgent TEXT")
+        db.execSQL("ALTER TABLE downloads ADD COLUMN nextRetryAt INTEGER")
+        db.execSQL("ALTER TABLE downloads ADD COLUMN fileMissing INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("UPDATE downloads SET status='WAITING', waitReason='NETWORK' WHERE status='WAITING_NETWORK'")
+        db.execSQL("UPDATE downloads SET status='QUEUED' WHERE status IN ('DOWNLOADING','EXTRACTING')")
+        db.execSQL("UPDATE downloads SET filePath=NULL WHERE status!='COMPLETED'")
+    }
+}

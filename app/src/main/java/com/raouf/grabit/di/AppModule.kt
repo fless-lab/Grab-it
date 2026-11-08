@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import com.raouf.grabit.data.db.AppDatabase
 import com.raouf.grabit.data.db.DownloadDao
+import com.raouf.grabit.data.db.MIGRATION_5_6
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -19,7 +20,7 @@ object AppModule {
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): AppDatabase =
         Room.databaseBuilder(context, AppDatabase::class.java, "grabit.db")
-            .fallbackToDestructiveMigration()
+            .addMigrations(MIGRATION_5_6)
             .build()
 
     @Provides

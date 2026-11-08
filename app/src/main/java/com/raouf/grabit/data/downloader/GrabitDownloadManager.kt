@@ -67,7 +67,7 @@ class GrabitDownloadManager @Inject constructor(
         // WiFi-only check
         val wifiOnly = prefs.wifiOnly.first()
         if (wifiOnly && !isOnWifi()) {
-            dao.updateProgress(id, DownloadStatus.WAITING_NETWORK.name, 0f)
+            dao.updateProgress(id, DownloadStatus.WAITING.name, 0f)
             return@withContext Result.failure(Exception("Waiting for WiFi"))
         }
 
@@ -183,7 +183,7 @@ class GrabitDownloadManager @Inject constructor(
                 if (isNetworkError) {
                     // Network error: fail fast, go straight to WAITING_NETWORK
                     // No retries — the network callback will auto-resume when connectivity returns
-                    dao.updateProgress(id, DownloadStatus.WAITING_NETWORK.name, lastProgress)
+                    dao.updateProgress(id, DownloadStatus.WAITING.name, lastProgress)
                     Log.w(TAG, "Download $id no network, waiting at ${(lastProgress * 100).toInt()}%")
                     return@withContext Result.failure(e)
                 }

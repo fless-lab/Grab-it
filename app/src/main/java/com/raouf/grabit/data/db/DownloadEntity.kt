@@ -28,6 +28,16 @@ data class DownloadEntity(
     val playlistTitle: String? = null,
     val subLangs: String? = null,
     val isHidden: Boolean = false,
+    val waitReason: String? = null,
+    val errorKind: String? = null,
+    val attempt: Int = 0,
+    val downloadedBytes: Long = 0,
+    val totalBytes: Long? = null,
+    val workDir: String? = null,
+    val cookiesPath: String? = null,
+    val userAgent: String? = null,
+    val nextRetryAt: Long? = null,
+    val fileMissing: Boolean = false,
 ) {
     fun toDomain(): Download = Download(
         id = id,
@@ -49,6 +59,16 @@ data class DownloadEntity(
         playlistTitle = playlistTitle,
         subLangs = subLangs,
         isHidden = isHidden,
+        waitReason = waitReason,
+        errorKind = errorKind,
+        attempt = attempt,
+        downloadedBytes = downloadedBytes,
+        totalBytes = totalBytes,
+        workDir = workDir,
+        cookiesPath = cookiesPath,
+        userAgent = userAgent,
+        nextRetryAt = nextRetryAt,
+        fileMissing = fileMissing,
     )
 
     companion object {
@@ -72,6 +92,16 @@ data class DownloadEntity(
             playlistTitle = d.playlistTitle,
             subLangs = d.subLangs,
             isHidden = d.isHidden,
+            waitReason = d.waitReason,
+            errorKind = d.errorKind,
+            attempt = d.attempt,
+            downloadedBytes = d.downloadedBytes,
+            totalBytes = d.totalBytes,
+            workDir = d.workDir,
+            cookiesPath = d.cookiesPath,
+            userAgent = d.userAgent,
+            nextRetryAt = d.nextRetryAt,
+            fileMissing = d.fileMissing,
         )
     }
 }
