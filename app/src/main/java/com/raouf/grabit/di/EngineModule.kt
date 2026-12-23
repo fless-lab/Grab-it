@@ -1,6 +1,7 @@
 package com.raouf.grabit.di
 
 import android.content.Context
+import android.provider.Settings
 import com.raouf.grabit.engine.AndroidConnectivityChecker
 import com.raouf.grabit.engine.AndroidFileAccess
 import com.raouf.grabit.engine.DownloadBackend
@@ -10,6 +11,7 @@ import com.raouf.grabit.engine.FileAccess
 import com.raouf.grabit.engine.FileFinalizer
 import com.raouf.grabit.engine.Finalizer
 import com.raouf.grabit.engine.MediaBackend
+import com.raouf.grabit.engine.PartialGuard
 import com.raouf.grabit.engine.PrefsEngineSettings
 import com.raouf.grabit.engine.PrefsSaveOptions
 import com.raouf.grabit.engine.SaveOptionsProvider
@@ -54,6 +56,10 @@ interface EngineModule {
         @Provides
         fun freeSpace(@ApplicationContext ctx: Context): FreeSpace =
             FreeSpace { DownloadEngine.workRoot(ctx).apply { mkdirs() }.usableSpace }
+
+        @Provides
+        fun partialGuard(@ApplicationContext ctx: Context): PartialGuard =
+            PartialGuard({ Settings.Global.getInt(ctx.contentResolver, Settings.Global.BOOT_COUNT, 0).toString() })
 
         @Provides
         fun jsRuntime(): JsRuntimeProvider = JsRuntimeProvider { null }

@@ -18,6 +18,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,6 +33,8 @@ import com.raouf.grabit.engine.host.EngineNotifications
 import com.raouf.grabit.data.security.BiometricHelper
 import com.raouf.grabit.data.updater.AppUpdate
 import com.raouf.grabit.data.updater.AppUpdateChecker
+import com.raouf.grabit.ui.lock.AppLock
+import com.raouf.grabit.ui.lock.LockScreen
 import com.raouf.grabit.ui.navigation.GrabitNavGraph
 import com.raouf.grabit.ui.navigation.Routes
 import com.raouf.grabit.ui.theme.GrabitTheme
@@ -51,6 +54,7 @@ import javax.inject.Inject
 @AndroidEntryPoint
 class MainActivity : FragmentActivity() {
 
+    @Inject lateinit var appLock: AppLock
     @Inject lateinit var prefs: UserPreferences
     @Inject lateinit var updateChecker: AppUpdateChecker
     @Inject lateinit var repository: DownloadRepository
@@ -61,7 +65,7 @@ class MainActivity : FragmentActivity() {
     private var clipboardUrl by mutableStateOf<String?>(null)
     private var isDarkTheme by mutableStateOf(true)
     private var onboardingDone by mutableStateOf(true)
-    private var isUnlocked by mutableStateOf(false)
+    private var lockEnabled by mutableStateOf(false)
     private var lastClipboardText: String? = null
 
     // Auto-update state
@@ -76,26 +80,13 @@ class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
-        // App lock check
-        val appLockEnabled = runBlocking { prefs.appLock.first() }
-        if (appLockEnabled && BiometricHelper.isAvailable(this)) {
-            isUnlocked = false
-            BiometricHelper.authenticate(
-                activity = this,
-                title = "Unlock Grab'it",
-                subtitle = "Verify to access your downloads",
-                onSuccess = { isUnlocked = true },
-                onError = { finish() },
-            )
-        } else {
-            isUnlocked = true
-        }
-
         // Read initial state synchronously to avoid UI flash
         runBlocking {
             onboardingDone = prefs.onboardingDone.first()
             isDarkTheme = prefs.darkTheme.first()
+            lockEnabled = prefs.appLock.first()
         }
+        lifecycleScope.launch { prefs.appLock.collect { lockEnabled = it } }
 
         // Keep collecting theme changes
         lifecycleScope.launch {
@@ -215,99 +206,117 @@ class MainActivity : FragmentActivity() {
 
         setContent {
             GrabitTheme(darkTheme = isDarkTheme) {
-                if (!isUnlocked) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(MaterialTheme.colorScheme.background),
-                    )
+                // Keeps the current screen while the lock covers it
+                val screens = rememberSaveableStateHolder()
+                if (isLocked()) {
+                    LockScreen(onUnlock = ::askToUnlock)
                     return@GrabitTheme
                 }
 
-                Box(modifier = Modifier.fillMaxSize()) {
-                    val navController = rememberNavController()
-                    val startDest = if (onboardingDone) Routes.HOME else Routes.ONBOARDING
+                screens.SaveableStateProvider("app") {
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        val navController = rememberNavController()
+                        val startDest = if (onboardingDone) Routes.HOME else Routes.ONBOARDING
 
-                    GrabitNavGraph(
-                        navController = navController,
-                        sharedUrl = sharedUrl,
-                        onSharedUrlConsumed = { sharedUrl = null },
-                        clipboardUrl = clipboardUrl,
-                        onDismissClipboard = { clipboardUrl = null },
-                        startDestination = startDest,
-                        onOnboardingComplete = { folderUri ->
-                            lifecycleScope.launch {
-                                if (folderUri != null) {
-                                    prefs.setDownloadDir(folderUri)
-                                }
-                                prefs.setOnboardingDone()
-                                onboardingDone = true
-                            }
-                        },
-                    )
-
-                    // Update banner at bottom
-                    val update = pendingUpdate
-                    if (update != null) {
-                        UpdateBanner(
-                            visible = true,
-                            downloading = updateDownloading,
-                            ready = updateReady,
-                            versionName = update.versionName,
-                            progress = updateProgress,
-                            onClick = {
-                                if (updateReady) {
-                                    installApk(this@MainActivity, updateDownloadId)
-                                    // Don't clear pending update here:
-                                    // if install fails (signature mismatch), user can retry next launch
-                                } else if (!updateDownloading && update.apkUrl.isNotBlank()) {
-                                    // Manual download (auto-update off)
-                                    updateDownloading = true
-                                    lifecycleScope.launch(Dispatchers.IO) {
-                                        updateDownloadId = startApkDownload(
-                                            this@MainActivity, update.apkUrl, update.versionName,
-                                        )
-                                        downloadReceiver = registerDownloadReceiver(
-                                            this@MainActivity, updateDownloadId,
-                                        ) {
-                                            updateDownloading = false
-                                            updateReady = true
-                                            lifecycleScope.launch(Dispatchers.IO) {
-                                                prefs.setPendingUpdate(updateDownloadId, update.versionName)
-                                            }
-                                        }
-                                        val dm = getSystemService(DownloadManager::class.java)
-                                        while (updateDownloading) {
-                                            val query = DownloadManager.Query().setFilterById(updateDownloadId)
-                                            val cursor = dm.query(query)
-                                            if (cursor != null && cursor.moveToFirst()) {
-                                                val downloaded = cursor.getLong(
-                                                    cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR),
-                                                )
-                                                val total = cursor.getLong(
-                                                    cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES),
-                                                )
-                                                if (total > 0) updateProgress = downloaded.toFloat() / total
-                                                cursor.close()
-                                            }
-                                            delay(500)
-                                        }
+                        GrabitNavGraph(
+                            navController = navController,
+                            sharedUrl = sharedUrl,
+                            onSharedUrlConsumed = { sharedUrl = null },
+                            clipboardUrl = clipboardUrl,
+                            onDismissClipboard = { clipboardUrl = null },
+                            startDestination = startDest,
+                            onOnboardingComplete = { folderUri ->
+                                lifecycleScope.launch {
+                                    if (folderUri != null) {
+                                        prefs.setDownloadDir(folderUri)
                                     }
+                                    prefs.setOnboardingDone()
+                                    onboardingDone = true
                                 }
                             },
-                            modifier = Modifier
-                                .align(Alignment.BottomCenter)
-                                .fillMaxWidth()
-                                .navigationBarsPadding(),
                         )
+
+                        // Update banner at bottom
+                        val update = pendingUpdate
+                        if (update != null) {
+                            UpdateBanner(
+                                visible = true,
+                                downloading = updateDownloading,
+                                ready = updateReady,
+                                versionName = update.versionName,
+                                progress = updateProgress,
+                                onClick = {
+                                    if (updateReady) {
+                                        installApk(this@MainActivity, updateDownloadId)
+                                        // Don't clear pending update here:
+                                        // if install fails (signature mismatch), user can retry next launch
+                                    } else if (!updateDownloading && update.apkUrl.isNotBlank()) {
+                                        // Manual download (auto-update off)
+                                        updateDownloading = true
+                                        lifecycleScope.launch(Dispatchers.IO) {
+                                            updateDownloadId = startApkDownload(
+                                                this@MainActivity, update.apkUrl, update.versionName,
+                                            )
+                                            downloadReceiver = registerDownloadReceiver(
+                                                this@MainActivity, updateDownloadId,
+                                            ) {
+                                                updateDownloading = false
+                                                updateReady = true
+                                                lifecycleScope.launch(Dispatchers.IO) {
+                                                    prefs.setPendingUpdate(updateDownloadId, update.versionName)
+                                                }
+                                            }
+                                            val dm = getSystemService(DownloadManager::class.java)
+                                            while (updateDownloading) {
+                                                val query = DownloadManager.Query().setFilterById(updateDownloadId)
+                                                val cursor = dm.query(query)
+                                                if (cursor != null && cursor.moveToFirst()) {
+                                                    val downloaded = cursor.getLong(
+                                                        cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR),
+                                                    )
+                                                    val total = cursor.getLong(
+                                                        cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES),
+                                                    )
+                                                    if (total > 0) updateProgress = downloaded.toFloat() / total
+                                                    cursor.close()
+                                                }
+                                                delay(500)
+                                            }
+                                        }
+                                    }
+                                },
+                                modifier = Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .fillMaxWidth()
+                                    .navigationBarsPadding(),
+                            )
+                        }
                     }
                 }
             }
         }
     }
 
+    /** A phone without any screen lock has nothing to ask for. */
+    private fun isLocked() = lockEnabled && !appLock.unlocked && BiometricHelper.isAvailable(this)
+
+    private fun askToUnlock() = BiometricHelper.authenticate(
+        activity = this,
+        title = "Unlock Grab'it",
+        subtitle = "Verify to access your downloads",
+        onSuccess = appLock::unlock,
+    )
+
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations) appLock.onLeave()
+    }
+
     override fun onStart() {
         super.onStart()
+        // Without a lock the app counts as unlocked: turning it on in the settings must not throw the user out
+        if (lockEnabled) appLock.onReturn() else appLock.unlock()
+        if (isLocked()) askToUnlock()
         notifications.onAppOpened()
         lifecycleScope.launch { scheduler.kick() }
     }

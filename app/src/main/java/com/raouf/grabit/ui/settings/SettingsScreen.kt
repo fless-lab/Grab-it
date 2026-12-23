@@ -119,13 +119,13 @@ fun SettingsScreen(
                     Text(
                         text = if (downloadDir != null) {
                             Uri.parse(downloadDir).lastPathSegment ?: "Selected"
-                        } else "Not set",
+                        } else "Download/Grabit",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 TextButton(onClick = { dirPicker.launch(null) }) {
-                    Text(if (downloadDir != null) "Change" else "Select", color = MaterialTheme.colorScheme.primary)
+                    Text("Change", color = MaterialTheme.colorScheme.primary)
                 }
             }
 

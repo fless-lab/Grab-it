@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import com.raouf.grabit.data.db.AppDatabase
 import com.raouf.grabit.data.db.DownloadDao
+import com.raouf.grabit.data.db.DurableWrites
 import com.raouf.grabit.data.db.MIGRATION_5_6
 import dagger.Module
 import dagger.Provides
@@ -21,6 +22,7 @@ object AppModule {
     fun provideDatabase(@ApplicationContext context: Context): AppDatabase =
         Room.databaseBuilder(context, AppDatabase::class.java, "grabit.db")
             .addMigrations(MIGRATION_5_6)
+            .addCallback(DurableWrites)
             .build()
 
     @Provides

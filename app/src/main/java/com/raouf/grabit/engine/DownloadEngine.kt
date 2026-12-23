@@ -17,6 +17,7 @@ import com.raouf.grabit.engine.model.NewDownload
 import com.raouf.grabit.engine.model.RetryDecision
 import com.raouf.grabit.engine.model.WaitReason
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -25,6 +26,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -40,6 +42,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
+import java.io.FileOutputStream
 import java.util.concurrent.atomic.AtomicReference
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -73,6 +76,7 @@ class DownloadEngine @Inject constructor(
     private val clock: Clock,
     private val freeSpace: FreeSpace,
     private val outcomes: DownloadOutcomes,
+    private val guard: PartialGuard,
     @ApplicationContext private val ctx: Context,
 ) {
     private val stateLock = Mutex()
@@ -255,6 +259,7 @@ class DownloadEngine @Inject constructor(
         }
         if (!transition(id, DownloadStatus.EXTRACTING)) return null
         dir.mkdirs()
+        guard.restore(dir)
         dao.setWorkDir(id, dir.path)
 
         val backend = backendFor(row)
@@ -272,6 +277,8 @@ class DownloadEngine @Inject constructor(
         if (!transition(id, DownloadStatus.DOWNLOADING)) return null
 
         val file = download(backend, row, prepared, dir)
+        // The marker is trusted after a power cut, so the bytes must be on disk before it exists.
+        withContext(Dispatchers.IO) { FileOutputStream(file, true).use { it.fd.sync() } }
         File(dir, RESULT_MARKER).writeText(file.relativeTo(dir).path)
         return file
     }
@@ -282,6 +289,12 @@ class DownloadEngine @Inject constructor(
         val last = AtomicReference<BackendEvent.Progress?>(null)
         try {
             return coroutineScope {
+                val checkpoints = launch {
+                    while (true) {
+                        delay(CHECKPOINT_INTERVAL_MS)
+                        guard.checkpoint(dir)
+                    }
+                }
                 launch {
                     var shownAt = Long.MIN_VALUE / 2
                     var savedAt = clock.now()
@@ -310,11 +323,15 @@ class DownloadEngine @Inject constructor(
                         events.trySend(event)
                     }
                 } finally {
+                    checkpoints.cancel()
                     events.close()
                 }
             }
         } finally {
-            withContext(NonCancellable) { last.get()?.let { save(row.id, it) } }
+            withContext(NonCancellable) {
+                last.get()?.let { save(row.id, it) }
+                guard.checkpoint(dir)
+            }
         }
     }
 
@@ -445,6 +462,7 @@ class DownloadEngine @Inject constructor(
         private const val RESULT_MARKER = ".result"
         private const val ATTEMPT_MARKER = ".attempt"
         private const val UI_INTERVAL_MS = 250L
+        private const val CHECKPOINT_INTERVAL_MS = 10_000L
         private const val DB_INTERVAL_MS = 2_000L
         private const val REPAIR_TIMEOUT_MS = 60_000L
         private const val ONLINE_NETWORK_TRIES = 8

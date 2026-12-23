@@ -21,6 +21,7 @@ import com.raouf.grabit.engine.FakeUpdater
 import com.raouf.grabit.engine.FileFinalizer
 import com.raouf.grabit.engine.FinalizeResult
 import com.raouf.grabit.engine.Prepared
+import com.raouf.grabit.engine.PartialGuard
 import com.raouf.grabit.engine.Reconciler
 import com.raouf.grabit.engine.model.DrainResult
 import com.raouf.grabit.engine.model.NewDownload
@@ -67,7 +68,7 @@ class DownloadSchedulerTest {
         ): FinalizeResult = FinalizeResult.Ok("/done", 1)
     }
     private val engine = DownloadEngine(
-        dao, listOf(backend), finalizer, logs, settings, net, { 0 }, { Long.MAX_VALUE / 4 }, notifications, ctx,
+        dao, listOf(backend), finalizer, logs, settings, net, { 0 }, { Long.MAX_VALUE / 4 }, notifications, PartialGuard({ "1" }), ctx,
     )
     private val host = EngineHost(
         EngineGate(FakeUpdater(), settings) { 0 }, Reconciler(dao, engine, AndroidFileAccess(ctx), logs, ctx),

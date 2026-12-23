@@ -19,6 +19,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -31,6 +32,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.File
+import kotlin.coroutines.EmptyCoroutineContext
 import java.io.IOException
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -114,9 +116,11 @@ class DownloadEngineTest {
     @After
     fun close() = db.close()
 
+    private var boot = "1"
+
     private fun TestScope.engine() = DownloadEngine(
         dao, listOf(backend), finalizer, logs, settings, net,
-        Clock { testScheduler.currentTime }, FreeSpace { free }, { finished += it.status }, ctx,
+        Clock { testScheduler.currentTime }, FreeSpace { free }, { finished += it.status }, PartialGuard({ boot }, EmptyCoroutineContext), ctx,
     )
 
     private fun request(n: Int = 1) =
@@ -432,5 +436,35 @@ class DownloadEngineTest {
         engine.stopAllForSystem(networkLost = true)
         assertEquals(DrainResult.STOPPED, drain.await())
         ids.forEach { assertEquals("NETWORK", row(it).waitReason) }
+    }
+
+    @Test
+    fun powerCutDoesNotLeaveDamagedBytesInTheFile() = runTest {
+        val engine = engine()
+        val id = engine.enqueue(request())
+        backend.body = { _, dir, _ -> File(dir, "v.mp4.part").writeText("good"); awaitCancellation() }
+        val drain = async { engine.drain() }
+        runCurrent()
+        engine.stopAllForSystem()
+        drain.await()
+        File(backend.dirs.last(), "v.mp4.part").appendText("damaged")
+        boot = "2"
+        var resumedFrom = ""
+        backend.body = { _, dir, _ -> resumedFrom = File(dir, "v.mp4.part").readText() }
+        assertEquals(DrainResult.IDLE, engine.drain())
+        assertEquals("good", resumedFrom)
+        assertEquals("COMPLETED", row(id).status)
+    }
+
+    @Test
+    fun longDownloadsAreCheckpointedWhileRunning() = runTest {
+        val engine = engine()
+        engine.enqueue(request())
+        backend.body = { _, dir, _ -> File(dir, "v.mp4.part").writeText("12345"); awaitCancellation() }
+        val drain = async { engine.drain() }
+        advanceTimeBy(10_001)
+        assertTrue(File(backend.dirs.last(), ".synced").readText().contains("v.mp4.part\t5"))
+        engine.stopAllForSystem()
+        drain.await()
     }
 }
