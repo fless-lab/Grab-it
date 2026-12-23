@@ -221,7 +221,8 @@ fun SettingsScreen(
 
             SettingToggle(
                 title = "Hide from gallery",
-                subtitle = "Prevent downloaded files from appearing in gallery apps",
+                subtitle = if (downloadDir != null) "Keep downloads out of gallery apps"
+                else "Only works with a folder you choose under Storage",
                 checked = hideFromGallery,
                 onCheckedChange = viewModel::setHideFromGallery,
             )
