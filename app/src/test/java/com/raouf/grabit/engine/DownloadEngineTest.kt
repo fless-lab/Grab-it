@@ -407,4 +407,30 @@ class DownloadEngineTest {
         engine.drain()
         assertEquals("COMPLETED", row(id).status)
     }
+
+    @Test
+    fun linkAddedOfflineWaitsThenStartsByItself() = runTest {
+        net.online = false
+        val engine = engine()
+        val id = engine.enqueue(request())
+        assertEquals("WAITING", row(id).status)
+        assertEquals("NETWORK", row(id).waitReason)
+        net.online = true
+        assertEquals(DrainResult.IDLE, engine.drain())
+        assertEquals("COMPLETED", row(id).status)
+    }
+
+    @Test
+    fun systemStopBecauseOfNetworkLossSaysWaiting() = runTest {
+        settings.max = 1
+        backend.body = { _, _, _ -> awaitCancellation() }
+        val engine = engine()
+        val ids = (1..2).map { engine.enqueue(request(it)) }
+        val drain = async { engine.drain() }
+        runCurrent()
+        // The system may know before the connectivity check does.
+        engine.stopAllForSystem(networkLost = true)
+        assertEquals(DrainResult.STOPPED, drain.await())
+        ids.forEach { assertEquals("NETWORK", row(it).waitReason) }
+    }
 }

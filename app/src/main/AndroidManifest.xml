@@ -93,11 +93,13 @@
             android:launchMode="singleTop"
             android:theme="@style/Theme.Grabit" />
 
-        <!-- Transparent activity that receives share intents -->
+        <!-- Transparent activity that receives share intents. Its own task: sharing the same way twice must not
+             just bring the app forward and lose the second link. -->
         <activity
             android:name=".ShareReceiverActivity"
             android:exported="true"
             android:theme="@style/Theme.Grabit.Transparent"
+            android:taskAffinity=""
             android:excludeFromRecents="true"
             android:noHistory="true">
             <intent-filter>

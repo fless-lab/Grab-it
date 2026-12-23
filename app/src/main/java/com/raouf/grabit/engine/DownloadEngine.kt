@@ -98,6 +98,7 @@ class DownloadEngine @Inject constructor(
                 userAgent = req.userAgent,
             ),
         )
+        holdIfBlocked()
         wake.trySend(Unit)
         return id
     }
@@ -129,11 +130,15 @@ class DownloadEngine @Inject constructor(
         logs.delete(id)
     }
 
-    /** The host is being stopped by the system: active downloads go back to the queue, keeping their bytes. */
-    suspend fun stopAllForSystem() {
+    /**
+     * The host is being stopped by the system: active downloads go back to the queue, keeping their bytes.
+     * [networkLost] is what the system reports, sometimes before [connectivity] notices.
+     */
+    suspend fun stopAllForSystem(networkLost: Boolean = false) {
         stopRequested = true
         val jobs = stateLock.withLock { running.values.toList().onEach { it.cancel() } }
         jobs.joinAll()
+        holdIfBlocked(if (networkLost) WaitReason.NETWORK else null)
         wake.trySend(Unit)
     }
 
@@ -146,11 +151,25 @@ class DownloadEngine @Inject constructor(
 
     /** Starts what the network now allows, and stops using a metered network in Wi-Fi-only mode. */
     suspend fun onConnectivityChanged() {
-        if (blockingReason() == WaitReason.WIFI) {
-            // Cancelled downloads go back to the queue, where they are turned into WAITING(WIFI).
-            stateLock.withLock { running.values.forEach { it.cancel() } }
-        } else {
+        val reason = blockingReason()
+        if (reason == null) {
             releaseSatisfiedWaits()
+            return
+        }
+        // Offline, running downloads get a chance to survive a short cut; on a metered network they must stop now.
+        if (reason == WaitReason.WIFI) {
+            stateLock.withLock { running.values.toList().onEach { it.cancel() } }.joinAll()
+        }
+        holdIfBlocked()
+    }
+
+    /** Queued downloads that the network does not allow say so instead of looking stuck in the queue. */
+    private suspend fun holdIfBlocked(reported: WaitReason? = null) {
+        val reason = blockingReason() ?: reported ?: return
+        stateLock.withLock {
+            dao.getQueued()
+                .filter { it.id !in running && finishedWorkFile(workDir(it.id)) == null }
+                .forEach { dao.setStatus(it.id, DownloadStatus.WAITING.name, reason.name, null, null) }
         }
     }
 
@@ -356,6 +375,7 @@ class DownloadEngine @Inject constructor(
             dao.setNextRetryAt(id, null)
             dao.setStatus(id, DownloadStatus.QUEUED.name, null, null, null)
         }
+        holdIfBlocked()
         wake.trySend(Unit)
     }
 

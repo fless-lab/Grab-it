@@ -44,7 +44,7 @@ class DownloadForegroundService : Service() {
     }
 
     override fun onTimeout(startId: Int, fgsType: Int) {
-        scope.launch {
+        CoroutineScope(Dispatchers.Default).launch {
             engine.stopAllForSystem()
             stopSelf()
         }

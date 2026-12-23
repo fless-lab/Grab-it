@@ -64,7 +64,7 @@ class MediaBackend @Inject constructor(
                 when {
                     tracker.onLine(line) -> emit(
                         BackendEvent.Progress(
-                            tracker.fraction, tracker.downloadedBytes, tracker.totalBytes, tracker.speed, tracker.eta,
+                            tracker.fraction, tracker.downloadedBytes, tracker.totalBytes, tracker.speed, timeLeft(tracker),
                         ),
                     )
                     PROGRESS_PREFIX in line -> Unit
@@ -78,6 +78,13 @@ class MediaBackend @Inject constructor(
         }
         return finalPath?.let(::File)?.takeIf { it.isFile }
             ?: throw IOException("yt-dlp finished without producing a file")
+    }
+
+    /** yt-dlp only estimates the current stream; video and audio are separate streams. */
+    private fun timeLeft(tracker: ProgressTracker): Long? {
+        val total = tracker.totalBytes ?: return tracker.eta
+        val speed = tracker.speed?.takeIf { it > 0 } ?: return null
+        return (total - tracker.downloadedBytes).coerceAtLeast(0) / speed
     }
 
     override suspend fun repair() {

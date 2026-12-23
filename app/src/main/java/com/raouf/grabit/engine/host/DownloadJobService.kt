@@ -37,7 +37,9 @@ class DownloadJobService : JobService() {
     }
 
     override fun onStopJob(params: JobParameters): Boolean {
-        scope.launch { engine.stopAllForSystem() }
+        val networkLost = params.stopReason == JobParameters.STOP_REASON_CONSTRAINT_CONNECTIVITY
+        // Not in [scope]: Android destroys this service right after, which would cancel the bookkeeping.
+        CoroutineScope(Dispatchers.Default).launch { engine.stopAllForSystem(networkLost) }
         return params.stopReason != JobParameters.STOP_REASON_USER
     }
 

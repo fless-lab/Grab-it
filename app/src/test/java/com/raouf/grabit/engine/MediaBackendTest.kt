@@ -85,6 +85,15 @@ class MediaBackendTest {
     }
 
     @Test
+    fun timeLeftCoversAllStreams() = runTest {
+        val out = tmp.newFile("5.mp4")
+        runner.lines = listOf("GRABIT|137|50|100|NA|10|5", "GRABIT_FILE|${out.path}")
+        val events = mutableListOf<BackendEvent>()
+        backend.download(item, Prepared(streams = mapOf("137" to 100L, "140" to 100L)), tmp.root) { events += it }
+        assertEquals(15L, (events.single() as BackendEvent.Progress).etaSeconds)
+    }
+
+    @Test
     fun missingOutputFileIsAnError() = runTest {
         runner.lines = listOf("GRABIT_FILE|${File(tmp.root, "nope.mp4").path}")
         val error = runCatching { backend.download(item, Prepared(), tmp.root) {} }.exceptionOrNull()
