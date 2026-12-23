@@ -6,6 +6,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -41,7 +42,11 @@ import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material.icons.rounded.Replay10
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.ScreenRotation
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -147,10 +152,11 @@ private fun Player.togglePlay() {
 
 /** Everything drawn over a video: gestures, buttons and the seek bar. */
 @Composable
-fun VideoControls(
+internal fun VideoControls(
     activity: ComponentActivity,
     player: Player,
     title: String,
+    extras: PlayerExtrasState,
     filled: Boolean,
     onBack: () -> Unit,
     onPip: (() -> Unit)?,
@@ -165,9 +171,10 @@ fun VideoControls(
     var touches by remember { mutableIntStateOf(0) }
     var hint by remember { mutableStateOf<String?>(null) }
     var fast by remember { mutableStateOf(false) }
+    var sheet by remember { mutableStateOf<Sheet?>(null) }
 
-    LaunchedEffect(visible, ui.playing, menuOpen, touches) {
-        if (visible && ui.playing && !menuOpen) {
+    LaunchedEffect(visible, ui.playing, menuOpen, sheet, touches) {
+        if (visible && ui.playing && !menuOpen && sheet == null) {
             delay(HIDE_AFTER_MS)
             visible = false
         }
@@ -219,15 +226,15 @@ fun VideoControls(
                                 onTap = { visible = !visible },
                             )
                         }
-                        .slideAdjust(activity) { hint = it },
+                        .slideAdjust(activity, extras.boost) { hint = it },
                 ),
         )
 
         AnimatedVisibility(visible && !locked, enter = fadeIn(), exit = fadeOut()) {
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f))) {
                 Box(Modifier.fillMaxSize().stableBarsPadding()) {
-                    TopBar(title, onBack, onPip, Modifier.align(Alignment.TopCenter))
-                    CenterButtons(player, ui, Modifier.align(Alignment.Center))
+                    TopBar(title, onBack, onPip, { sheet = Sheet.QUEUE }.takeIf { extras.queue.size > 1 }, Modifier.align(Alignment.TopCenter))
+                    CenterButtons(player, ui, extras, Modifier.align(Alignment.Center))
                     Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
                         SeekBar(player, ui, Modifier.padding(horizontal = 16.dp))
                         Row(
@@ -237,9 +244,10 @@ fun VideoControls(
                         ) {
                             ControlButton(Icons.Rounded.LockOpen, "Lock the controls") { locked = true }
                             Row(verticalAlignment = Alignment.CenterVertically) {
+                                ControlButton(Icons.Rounded.Tune, "Sound and playback") { sheet = Sheet.SOUND }
                                 SpeedMenu(player, ui) { menuOpen = it }
-                                TrackMenu(player, ui, C.TRACK_TYPE_TEXT, Icons.Rounded.ClosedCaption, "Subtitles") { menuOpen = it }
-                                TrackMenu(player, ui, C.TRACK_TYPE_AUDIO, Icons.Rounded.Audiotrack, "Audio track") { menuOpen = it }
+                                TrackMenu(player, ui, extras.choices, C.TRACK_TYPE_TEXT, Icons.Rounded.ClosedCaption, "Subtitles") { menuOpen = it }
+                                TrackMenu(player, ui, extras.choices, C.TRACK_TYPE_AUDIO, Icons.Rounded.Audiotrack, "Audio track") { menuOpen = it }
                                 ControlButton(Icons.Rounded.AspectRatio, if (filled) "Show the whole picture" else "Fill the screen", onClick = onToggleFill)
                                 ControlButton(Icons.Rounded.ScreenRotation, "Rotate", onClick = onRotate)
                             }
@@ -256,34 +264,53 @@ fun VideoControls(
         if (ui.buffering && ui.wantsToPlay && !(visible && !locked)) Buffering(Modifier.align(Alignment.Center))
         (if (fast) "2×" else hint)?.let { Hint(it) }
     }
+    Sheets(sheet, extras) { sheet = null }
+}
+
+private enum class Sheet { SOUND, QUEUE }
+
+@Composable
+private fun Sheets(sheet: Sheet?, extras: PlayerExtrasState, onDismiss: () -> Unit) = when (sheet) {
+    Sheet.SOUND -> SoundAndPlaybackSheet(extras, onDismiss)
+    Sheet.QUEUE -> QueueSheet(extras, onDismiss)
+    null -> Unit
 }
 
 /** The audio player's controls: always visible, no gestures. */
 @Composable
-fun AudioControls(player: Player, modifier: Modifier = Modifier) {
+internal fun AudioControls(player: Player, extras: PlayerExtrasState, modifier: Modifier = Modifier) {
     val ui = rememberPlayerUi(player)
+    var sheet by remember { mutableStateOf<Sheet?>(null) }
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         SeekBar(player, ui, Modifier.padding(horizontal = 24.dp))
-        CenterButtons(player, ui, Modifier.padding(vertical = 8.dp))
-        SpeedMenu(player, ui) {}
+        CenterButtons(player, ui, extras, Modifier.padding(vertical = 8.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            ControlButton(Icons.Rounded.Tune, "Sound and playback") { sheet = Sheet.SOUND }
+            SpeedMenu(player, ui) {}
+            if (extras.queue.size > 1) ControlButton(Icons.AutoMirrored.Rounded.QueueMusic, "Up next") { sheet = Sheet.QUEUE }
+        }
     }
+    Sheets(sheet, extras) { sheet = null }
 }
 
 @Composable
-private fun TopBar(title: String, onBack: () -> Unit, onPip: (() -> Unit)?, modifier: Modifier) {
+private fun TopBar(title: String, onBack: () -> Unit, onPip: (() -> Unit)?, onQueue: (() -> Unit)?, modifier: Modifier) {
     Row(modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
         ControlButton(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onClick = onBack)
         Text(
             title, Modifier.weight(1f).padding(horizontal = 4.dp), color = Color.White,
             style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
+        onQueue?.let { ControlButton(Icons.AutoMirrored.Rounded.QueueMusic, "Up next", onClick = it) }
         onPip?.let { ControlButton(Icons.Rounded.PictureInPictureAlt, "Picture in Picture", onClick = it) }
     }
 }
 
 @Composable
-private fun CenterButtons(player: Player, ui: PlayerUi, modifier: Modifier) {
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(28.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun CenterButtons(player: Player, ui: PlayerUi, extras: PlayerExtrasState, modifier: Modifier) {
+    val several = extras.queue.size > 1
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(if (several) 14.dp else 28.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (several) ControlButton(Icons.Rounded.SkipPrevious, "Previous", iconSize = 36.dp, onClick = extras.onPrevious)
         ControlButton(Icons.Rounded.Replay10, "Back 10 seconds", iconSize = 36.dp) { player.skip(-SKIP_MS) }
         Box(
             Modifier.size(72.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary),
@@ -304,6 +331,7 @@ private fun CenterButtons(player: Player, ui: PlayerUi, modifier: Modifier) {
             }
         }
         ControlButton(Icons.Rounded.Forward10, "Forward 10 seconds", iconSize = 36.dp) { player.skip(SKIP_MS) }
+        if (several) ControlButton(Icons.Rounded.SkipNext, "Next", iconSize = 36.dp, onClick = extras.onNext)
     }
 }
 
@@ -325,6 +353,7 @@ private fun SeekBar(player: Player, ui: PlayerUi, modifier: Modifier) {
                 dragged?.let { player.seekTo((it * total).toLong()); ui.position = (it * total).toLong() }
                 dragged = null
             },
+            modifier = Modifier.systemGestureExclusion(),
             enabled = total > 0,
             colors = SliderDefaults.colors(
                 thumbColor = accent, activeTrackColor = accent, inactiveTrackColor = Color.White.copy(alpha = 0.25f),
@@ -351,7 +380,7 @@ private fun speedLabel(speed: Float) = "${if (speed % 1f == 0f) speed.toInt().to
 
 /** Shown only when there is something to choose. */
 @Composable
-private fun TrackMenu(player: Player, ui: PlayerUi, type: Int, icon: ImageVector, label: String, onOpen: (Boolean) -> Unit) {
+private fun TrackMenu(player: Player, ui: PlayerUi, choices: PlayerChoices, type: Int, icon: ImageVector, label: String, onOpen: (Boolean) -> Unit) {
     val groups = ui.tracks.groups.filter { it.type == type && it.isSupported }
     val isText = type == C.TRACK_TYPE_TEXT
     if (groups.size < (if (isText) 1 else 2)) return
@@ -361,6 +390,12 @@ private fun TrackMenu(player: Player, ui: PlayerUi, type: Int, icon: ImageVector
         val builder = player.trackSelectionParameters.buildUpon().setTrackTypeDisabled(type, group == null)
         if (group == null) builder.clearOverridesOfType(type)
         else builder.setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, 0))
+        // Kept for the next videos too
+        val language = group?.getTrackFormat(0)?.language
+        if (group == null || language != null) choices.remember(type, language)
+        if (language != null) {
+            if (isText) builder.setPreferredTextLanguage(language) else builder.setPreferredAudioLanguage(language)
+        }
         player.trackSelectionParameters = builder.build()
         show(false)
     }
@@ -407,8 +442,8 @@ private fun BoxScope.Hint(text: String) {
 @Composable
 private fun Modifier.stableBarsPadding() = windowInsetsPadding(WindowInsets.systemBarsIgnoringVisibility.union(WindowInsets.displayCutout))
 
-/** Slide up or down: brightness on the left half, sound on the right. Edges are left to the system's own gestures. */
-private fun Modifier.slideAdjust(activity: ComponentActivity, onHint: (String) -> Unit) = pointerInput(activity) {
+/** Slide up or down: brightness on the left half, sound on the right, boosted past the phone's maximum. Edges are left to the system's own gestures. */
+private fun Modifier.slideAdjust(activity: ComponentActivity, boost: SoundBoost, onHint: (String) -> Unit) = pointerInput(activity) {
     val audio = activity.getSystemService(AudioManager::class.java)
     var level = -1f
     var bright = false
@@ -418,21 +453,23 @@ private fun Modifier.slideAdjust(activity: ComponentActivity, onHint: (String) -
             level = when {
                 at.y < size.height * 0.12f || at.y > size.height * 0.88f -> -1f
                 bright -> activity.window.attributes.screenBrightness.takeIf { it >= 0 } ?: 0.5f
+                boost.level > 1f -> boost.level
                 else -> audio.getStreamVolume(AudioManager.STREAM_MUSIC) / audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).toFloat()
             }
         },
     ) { change, amount ->
         if (level < 0f) return@detectVerticalDragGestures
         change.consume()
-        level = (level - amount / (size.height * 0.7f)).coerceIn(0f, 1f)
+        level = (level - amount / (size.height * 0.7f)).coerceIn(0f, if (bright || !boost.available) 1f else MAX_BOOST)
         val percent = "${(level * 100).roundToInt()} %"
         if (bright) {
             activity.window.attributes = activity.window.attributes.apply { screenBrightness = level.coerceAtLeast(0.01f) }
             onHint("Brightness $percent")
         } else {
             val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
-            audio.setStreamVolume(AudioManager.STREAM_MUSIC, (level * max).roundToInt(), 0)
-            onHint("Volume $percent")
+            audio.setStreamVolume(AudioManager.STREAM_MUSIC, (level.coerceAtMost(1f) * max).roundToInt(), 0)
+            boost.set(level)
+            onHint(if (level > 1f) "Boost $percent" else "Volume $percent")
         }
     }
 }

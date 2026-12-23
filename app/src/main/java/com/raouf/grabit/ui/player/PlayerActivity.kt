@@ -58,6 +58,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -98,11 +99,13 @@ import com.raouf.grabit.ui.theme.GrabitTheme
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import javax.inject.Inject
 
@@ -130,6 +133,13 @@ class PlayerActivity : ComponentActivity() {
             ),
         )
 
+        /** A file handed over by another app, readable for as long as the player is open. */
+        fun open(context: Context, file: Uri, title: String, isAudioOnly: Boolean) = context.startActivity(
+            Intent(context, PlayerActivity::class.java).setData(file).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                .putExtra("filePath", file.toString()).putExtra("title", title)
+                .putExtra("isAudioOnly", isAudioOnly).putExtra("external", true),
+        )
+
         private fun launch(context: Context, download: Download, online: Boolean) {
             context.startActivity(
                 Intent(context, PlayerActivity::class.java)
@@ -150,6 +160,19 @@ class PlayerActivity : ComponentActivity() {
     @Inject lateinit var files: FileAccess
     @Inject lateinit var repository: DownloadRepository
     @Inject lateinit var positions: PlaybackPositions
+    @Inject lateinit var choices: PlayerChoices
+
+    private lateinit var boost: SoundBoost
+    private var queue by mutableStateOf<List<QueueItem>>(emptyList())
+    private var queueIndex by mutableIntStateOf(0)
+    private var title by mutableStateOf("")
+    private var thumbnail by mutableStateOf<String?>(null)
+    private var autoNext by mutableStateOf(false)
+    private var shuffle by mutableStateOf(false)
+    private var repeat by mutableIntStateOf(Player.REPEAT_MODE_OFF)
+    private var sleepMinutes by mutableIntStateOf(0)
+    private var sleepJob: Job? = null
+    private var knownDuration = 0L
 
     private var exoPlayer: ExoPlayer? = null
     private var mediaSession: MediaSession? = null
@@ -197,11 +220,12 @@ class PlayerActivity : ComponentActivity() {
         enableEdgeToEdge()
 
         val filePath = intent.getStringExtra("filePath") ?: run { finish(); return }
-        val title = intent.getStringExtra("title") ?: "Video"
+        title = intent.getStringExtra("title") ?: "Video"
         val streaming = intent.getBooleanExtra("streaming", false)
         val videoUrl = intent.getStringExtra("videoUrl")
         val isAudioOnly = intent.getBooleanExtra("isAudioOnly", false)
-        val thumbnail = intent.getStringExtra("thumbnail")
+        thumbnail = intent.getStringExtra("thumbnail")
+        val external = intent.getBooleanExtra("external", false)
 
         // Register PiP action receiver
         val filter = IntentFilter().apply {
@@ -226,9 +250,18 @@ class PlayerActivity : ComponentActivity() {
             addListener(object : Player.Listener {
                 override fun onIsPlayingChanged(playing: Boolean) {
                     this@PlayerActivity.isPlaying = playing
+                    knownDuration = this@apply.duration.coerceAtLeast(0)
                     if (!playing) savePosition()
                     if (!isAudioOnly) updatePipParams()
                 }
+
+                override fun onPositionDiscontinuity(old: Player.PositionInfo, new: Player.PositionInfo, reason: Int) {
+                    val left = old.mediaItem?.mediaId?.takeIf { it.isNotEmpty() && it != new.mediaItem?.mediaId } ?: return
+                    if (reason == Player.DISCONTINUITY_REASON_AUTO_TRANSITION) positions.forget(left)
+                    else positions.save(left, old.positionMs, knownDuration)
+                }
+
+                override fun onMediaItemTransition(item: MediaItem?, reason: Int) = showItem(item, reason)
 
                 override fun onVideoSizeChanged(videoSize: VideoSize) {
                     if (videoSize.width > 0 && videoSize.height > 0) {
@@ -241,6 +274,8 @@ class PlayerActivity : ComponentActivity() {
             })
         }
         exoPlayer = player
+        boost = SoundBoost(player)
+        choices.applyTo(player)
         source = if (streaming || filePath.isEmpty()) videoUrl.orEmpty() else filePath
         val startAt = positions.get(source)
         lifecycleScope.launch {
@@ -268,7 +303,7 @@ class PlayerActivity : ComponentActivity() {
                     Log.d(TAG, "Streaming from CDN")
                     val metadata = MediaMetadata.Builder()
                         .setTitle(title)
-                        .apply { if (thumbnail != null) setArtworkUri(Uri.parse(thumbnail)) }
+                        .apply { thumbnail?.let { setArtworkUri(Uri.parse(it)) } }
                         .build()
                     player.setMediaItem(
                         MediaItem.Builder().setUri(Uri.parse(streamUrl)).setMediaMetadata(metadata).build(),
@@ -289,7 +324,7 @@ class PlayerActivity : ComponentActivity() {
             player.addListener(object : Player.Listener {
                 override fun onPlayerError(error: PlaybackException) {
                     Log.e(TAG, "Local playback failed", error)
-                    playbackError = if (files.exists(filePath)) "This phone can't play this file."
+                    playbackError = if (external || files.exists(source)) "This phone can't play this file."
                     else "This file was moved or deleted."
                 }
             })
@@ -297,14 +332,15 @@ class PlayerActivity : ComponentActivity() {
             Log.d(TAG, "Playing local file: $filePath -> $uri")
             val metadata = MediaMetadata.Builder()
                 .setTitle(title)
-                .apply { if (thumbnail != null) setArtworkUri(Uri.parse(thumbnail)) }
+                .apply { thumbnail?.let { setArtworkUri(Uri.parse(it)) } }
                 .build()
             player.setMediaItem(
-                MediaItem.Builder().setUri(uri).setMediaMetadata(metadata).build(),
+                MediaItem.Builder().setMediaId(filePath).setUri(uri).setMediaMetadata(metadata).build(),
                 startAt,
             )
             player.prepare()
             player.playWhenReady = true
+            if (!external) loadQueue(player, isAudioOnly)
         }
 
         // Auto-enter PiP on Android 12+ (video only)
@@ -411,9 +447,10 @@ class PlayerActivity : ComponentActivity() {
                                         textAlign = TextAlign.Center,
                                     )
                                     Spacer(Modifier.height(16.dp))
+                                    if (queue.size > 1) PlayerAction("Play the next one") { move { it.seekToNextMediaItem() } }
                                     if (streaming) {
                                         PlayerAction("Retry") { recreate() }
-                                    } else {
+                                    } else if (!external) {
                                         PlayerAction("Watch online") {
                                             intent.putExtra("streaming", true)
                                             recreate()
@@ -467,7 +504,7 @@ class PlayerActivity : ComponentActivity() {
                                         modifier = Modifier.padding(horizontal = 32.dp),
                                     )
                                     Spacer(Modifier.weight(1f))
-                                    AudioControls(player)
+                                    AudioControls(player, extras())
                                     Spacer(Modifier.height(32.dp))
                                 }
                             }
@@ -492,7 +529,7 @@ class PlayerActivity : ComponentActivity() {
                                 )
                                 if (!isInPip) {
                                     VideoControls(
-                                        activity = this@PlayerActivity, player = player, title = title, filled = filled,
+                                        activity = this@PlayerActivity, player = player, title = title, extras = extras(), filled = filled,
                                         onBack = { finish() }, onPip = { enterPip() }, onToggleFill = { filled = !filled },
                                         onRotate = { rotate() }, onVisibility = { showSystemBars(it) },
                                     )
@@ -504,6 +541,78 @@ class PlayerActivity : ComponentActivity() {
             }
         }
     }
+
+    /** Adds what comes before and after without disturbing what already plays. */
+    private fun loadQueue(player: ExoPlayer, isAudioOnly: Boolean) = lifecycleScope.launch {
+        val id = intent.getLongExtra("downloadId", -1)
+        val all = repository.observeAll().first()
+        val items = withContext(Dispatchers.IO) { playQueue(all, id).filter { it.id == id || files.exists(it.path) } }
+        val at = items.indexOfFirst { it.id == id }
+        if (items.size < 2 || at < 0) return@launch
+        // A playlist or music goes on by itself; unrelated videos wait for a tap
+        changeAutoNext(isAudioOnly || all.any { it.id == id && it.playlistId != null })
+        fun media(item: QueueItem) = MediaItem.Builder().setMediaId(item.path).setUri(buildFileUri(item.path)).setMediaMetadata(
+            MediaMetadata.Builder().setTitle(item.title).apply { item.thumbnail?.let { setArtworkUri(Uri.parse(it)) } }.build(),
+        ).build()
+        player.addMediaItems(items.drop(at + 1).map(::media))
+        player.addMediaItems(0, items.take(at).map(::media))
+        queue = items
+        queueIndex = at
+    }
+
+    private fun showItem(item: MediaItem?, reason: Int) {
+        val index = queue.indexOfFirst { it.path == item?.mediaId }
+        if (index < 0 || queue[index].path == source) return
+        val now = queue[index]
+        queueIndex = index
+        source = now.path
+        title = now.title
+        thumbnail = now.thumbnail
+        knownDuration = 0
+        // The error screen's buttons and a restart of this screen concern the file now playing
+        intent.putExtra("downloadId", now.id).putExtra("filePath", now.path).putExtra("title", now.title)
+            .putExtra("videoUrl", now.url).putExtra("thumbnail", now.thumbnail)
+        if (reason != Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT) positions.get(now.path).takeIf { it > 0 }?.let { exoPlayer?.seekTo(it) }
+    }
+
+    private fun move(action: (ExoPlayer) -> Unit) {
+        val player = exoPlayer ?: return
+        playbackError = null
+        action(player)
+        if (player.playbackState == Player.STATE_IDLE) player.prepare()
+        player.play()
+    }
+
+    @OptIn(UnstableApi::class)
+    private fun changeAutoNext(on: Boolean) {
+        autoNext = on
+        exoPlayer?.pauseAtEndOfMediaItems = !on
+    }
+
+    private fun sleepAfter(minutes: Int) {
+        sleepJob?.cancel()
+        sleepMinutes = minutes
+        if (minutes > 0) sleepJob = lifecycleScope.launch {
+            delay(minutes * 60_000L)
+            exoPlayer?.pause()
+            sleepMinutes = 0
+        }
+    }
+
+    private fun extras() = PlayerExtrasState(
+        boost, choices, queue, queueIndex, autoNext, shuffle, repeat, sleepMinutes,
+        onPick = { index -> move { it.seekTo(index, positions.get(queue[index].path)) } },
+        onNext = { move { it.seekToNextMediaItem() } },
+        onPrevious = { move { it.seekToPrevious() } },
+        onAutoNext = ::changeAutoNext,
+        onShuffle = { shuffle = it; exoPlayer?.shuffleModeEnabled = it },
+        onRepeat = {
+            repeat = it
+            exoPlayer?.repeatMode = it
+            if (it != Player.REPEAT_MODE_OFF) changeAutoNext(true)
+        },
+        onSleep = ::sleepAfter,
+    )
 
     private fun savePosition() {
         exoPlayer?.let { positions.save(source, it.currentPosition, it.duration) }
@@ -628,6 +737,7 @@ class PlayerActivity : ComponentActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        if (::boost.isInitialized) boost.release()
         mediaSession?.release()
         mediaSession = null
         exoPlayer?.release()

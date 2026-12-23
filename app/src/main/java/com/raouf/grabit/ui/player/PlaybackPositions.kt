@@ -27,6 +27,8 @@ class PlaybackPositions @Inject constructor(@ApplicationContext context: Context
         editor.apply()
     }
 
+    fun forget(source: String) = prefs.edit().remove(key(source)).apply()
+
     private fun key(source: String) = UUID.nameUUIDFromBytes(source.toByteArray()).toString()
 
     private companion object {
