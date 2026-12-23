@@ -339,9 +339,19 @@ avant toute publication.
 - File avec priorités, planification, limite de vitesse, Wi-Fi ou charge seulement, ajout de liens en lot.
 - Extraction d'archives, conversion, dossier privé verrouillé, doublons, nettoyage du stockage, envoi vers la TV.
 
+**Gros et longs téléchargements.** Plusieurs Go et plusieurs heures, écran éteint : reprise après pause, coupure réseau,
+arrêt de l'app ou redémarrage, sans repartir de zéro. À valider sur appareil réel, pas seulement en tests JVM. Prévoir
+la limite de 4 Go par fichier des cartes SD en FAT32 (message clair avant de copier).
+
+**Partage entre deux Grab'it (après les trois moteurs), à très haute vitesse.** Direct d'appareil à appareil, sans
+Internet : même réseau local, sinon Wi-Fi Direct. Appairage par QR code, accord explicite du destinataire, transfert
+chiffré, reprise après coupure, vérification d'intégrité. Contenu : fichiers, file de liens, playlists ; jamais les
+cookies ni les identifiants. Débits mesurés sur appareils réels avant toute annonce.
+
 **Exclus :** contournement de DRM, sources ou catalogues pirates intégrés.
 
-**Ordre :** socle → fichiers directs → torrents → navigateur et bloqueur → VPN → autres outils.
+**Ordre :** socle → fichiers directs → torrents → partage entre appareils → navigateur et bloqueur → VPN →
+autres outils.
 
 ## 8. Laissé au builder
 

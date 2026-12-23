@@ -32,6 +32,8 @@ class DownloadLogStore @Inject constructor(@ApplicationContext ctx: Context) {
         fileOf(id).delete()
     }
 
+    fun ids(): List<Long> = dir.listFiles().orEmpty().mapNotNull { it.nameWithoutExtension.toLongOrNull() }
+
     @Synchronized
     private fun writeToDisk(id: Long) {
         val buffer = buffers[id] ?: return

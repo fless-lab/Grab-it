@@ -135,6 +135,13 @@ class DownloadEngine @Inject constructor(
         wake.trySend(Unit)
     }
 
+    /** Requeues rows left active by a dead process, keeping their files. Returns how many changed. */
+    suspend fun requeueInterrupted(): Int = stateLock.withLock {
+        val interrupted = dao.getByStatuses(active.toList()).filter { it.id !in running }
+        interrupted.forEach { dao.setStatus(it.id, DownloadStatus.QUEUED.name, null, null, null) }
+        interrupted.size
+    }
+
     /** Runs downloads until nothing is left to do now. */
     suspend fun drain(): DrainResult = drainLock.withLock {
         stopRequested = false
@@ -384,7 +391,7 @@ class DownloadEngine @Inject constructor(
     private fun sourceOf(row: DownloadEntity): VideoSource =
         VideoSource.entries.firstOrNull { it.name == row.source } ?: VideoSource.OTHER
 
-    private fun workDir(id: Long) = File(File(ctx.getExternalFilesDir(null) ?: ctx.filesDir, "downloads"), "$id")
+    private fun workDir(id: Long) = File(workRoot(ctx), "$id")
 
     private fun finishedWorkFile(dir: File): File? =
         File(dir, RESULT_MARKER).takeIf { it.isFile }?.readText()?.let { File(dir, it) }?.takeIf { it.exists() }
@@ -392,21 +399,24 @@ class DownloadEngine @Inject constructor(
     private fun BackendEvent.Progress.toLive(id: Long) =
         LiveProgress(id, fraction, downloadedBytes, totalBytes, speedBytesPerSec, etaSeconds)
 
-    private companion object {
-        const val RESULT_MARKER = ".result"
-        const val ATTEMPT_MARKER = ".attempt"
-        const val UI_INTERVAL_MS = 250L
-        const val DB_INTERVAL_MS = 2_000L
-        const val REPAIR_TIMEOUT_MS = 60_000L
-        const val ONLINE_NETWORK_TRIES = 8
-        const val MIN_FREE_BYTES = 200L * 1024 * 1024
-        const val PROGRESS_RESETS_ATTEMPTS_BYTES = 1024L * 1024
+    companion object {
+        /** App-private but never purged by the system, unlike cacheDir. */
+        fun workRoot(ctx: Context) = File(ctx.getExternalFilesDir(null) ?: ctx.filesDir, "downloads")
 
-        val active = setOf(
+        private const val RESULT_MARKER = ".result"
+        private const val ATTEMPT_MARKER = ".attempt"
+        private const val UI_INTERVAL_MS = 250L
+        private const val DB_INTERVAL_MS = 2_000L
+        private const val REPAIR_TIMEOUT_MS = 60_000L
+        private const val ONLINE_NETWORK_TRIES = 8
+        private const val MIN_FREE_BYTES = 200L * 1024 * 1024
+        private const val PROGRESS_RESETS_ATTEMPTS_BYTES = 1024L * 1024
+
+        private val active = setOf(
             DownloadStatus.EXTRACTING.name, DownloadStatus.DOWNLOADING.name,
             DownloadStatus.POST_PROCESSING.name, DownloadStatus.FINALIZING.name,
         )
-        val unfinished = active + DownloadStatus.QUEUED.name + DownloadStatus.WAITING.name
-        val stopped = setOf(DownloadStatus.PAUSED.name, DownloadStatus.WAITING.name, DownloadStatus.FAILED.name)
+        private val unfinished = active + DownloadStatus.QUEUED.name + DownloadStatus.WAITING.name
+        private val stopped = setOf(DownloadStatus.PAUSED.name, DownloadStatus.WAITING.name, DownloadStatus.FAILED.name)
     }
 }
