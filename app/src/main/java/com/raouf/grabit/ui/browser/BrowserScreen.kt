@@ -170,7 +170,7 @@ fun BrowserScreen(
                                     val reqUrl = request?.url?.toString() ?: return null
                                     // A page the user opens is never an ad, whatever its address looks like
                                     if (request.isForMainFrame) return null
-                                    if (AdBlocker.shouldBlock(reqUrl)) {
+                                    if (AdBlocker.shouldBlock(reqUrl, currentUrl)) {
                                         return AdBlocker.createEmptyResponse()
                                     }
                                     MediaFinder.fromRequest(reqUrl)?.let { item -> view?.post { found(item) } }
@@ -197,6 +197,7 @@ fun BrowserScreen(
                                     url?.let {
                                         currentUrl = it
                                     }
+                                    view?.evaluateJavascript(AdBlocker.CLEAN_SCRIPT, null)
                                     // YouTube ad skip (only on YouTube)
                                     val u = url?.lowercase() ?: ""
                                     if ("youtube.com" in u || "youtu.be" in u) {
@@ -232,9 +233,10 @@ fun BrowserScreen(
                                     val scheme = request?.url?.scheme?.lowercase() ?: return false
                                     // Links that open other apps (snssdk, intent, market...) stay out
                                     if (scheme != "http" && scheme != "https") return true
-                                    // An ad taking over the page by itself, without a tap
-                                    return !request.hasGesture() && !request.isRedirect &&
-                                        AdBlocker.shouldBlock(request.url.toString())
+                                    // Ad networks never get the page, even when a tap meant for the site was hijacked
+                                    val target = request.url.toString()
+                                    return AdBlocker.isAdNetwork(target) ||
+                                        !request.hasGesture() && !request.isRedirect && AdBlocker.shouldBlock(target, currentUrl)
                                 }
 
                                 override fun onReceivedError(

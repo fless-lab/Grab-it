@@ -36,6 +36,25 @@ data class PlaylistEntry(
     val duration: Long?,
 )
 
+private val link = Regex("https?://\\S+", RegexOption.IGNORE_CASE)
+private val bareLink = Regex("(www\\.\\S+\\.\\S+|[\\w-]+(\\.[\\w-]+)+/\\S*)", RegexOption.IGNORE_CASE)
+
+/** The address inside a typed or pasted text, or null when it is words to search for. */
+fun linkIn(text: String): String? =
+    link.find(text)?.value ?: text.trim().takeIf { bareLink.matches(it) }?.let { "https://$it" }
+
+data class SearchResult(
+    val url: String,
+    val title: String,
+    val thumbnail: String?,
+    val duration: Long?,
+    val author: String?,
+    val views: Long?,
+    val live: Boolean,
+)
+
+enum class SearchSite(val label: String, val prefix: String) { YOUTUBE("YouTube", "ytsearch"), SOUNDCLOUD("SoundCloud", "scsearch") }
+
 fun isPlaylistUrl(url: String): Boolean =
     listOf("playlist?list=", "&list=", "/sets/").any { it in url.lowercase() }
 

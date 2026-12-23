@@ -17,6 +17,7 @@ import com.raouf.grabit.ui.player.PlayerActivity
 import com.raouf.grabit.ui.playlist.PlaylistDetailScreen
 import com.raouf.grabit.ui.playlist.PlaylistScreen
 import com.raouf.grabit.ui.preview.PreviewScreen
+import com.raouf.grabit.ui.search.SearchScreen
 import com.raouf.grabit.ui.settings.SettingsScreen
 
 object Routes {
@@ -26,6 +27,7 @@ object Routes {
     const val PLAYLIST = "playlist/{url}"
     const val PLAYLIST_DETAIL = "playlist_detail/{playlistId}"
     const val BROWSER = "browser?url={url}"
+    const val SEARCH = "search/{words}"
     const val SETTINGS = "settings"
     const val SAFE_ZONE = "safe_zone"
 
@@ -38,6 +40,8 @@ object Routes {
 
     fun browser(url: String? = null): String =
         if (url == null) "browser" else "browser?url=${Uri.encode(url)}"
+
+    fun search(words: String): String = "search/${Uri.encode(words)}"
 
     fun playlist(url: String): String =
         "playlist/${Uri.encode(url)}"
@@ -94,6 +98,7 @@ fun GrabitNavGraph(
                 onNavigateToPreview = { url ->
                     navController.navigate(Routes.forUrl(url))
                 },
+                onSearch = { navController.navigate(Routes.search(it)) },
                 onNavigateToSettings = {
                     navController.navigate(Routes.SETTINGS)
                 },
@@ -175,6 +180,10 @@ fun GrabitNavGraph(
                     navController.navigate(Routes.forUrl(url))
                 },
             )
+        }
+
+        composable(Routes.SEARCH, arguments = listOf(navArgument("words") { type = NavType.StringType })) {
+            SearchScreen(onBack = { navController.popBackStack() }, onOpen = { navController.navigate(Routes.preview(it)) })
         }
 
         composable(Routes.SETTINGS) {

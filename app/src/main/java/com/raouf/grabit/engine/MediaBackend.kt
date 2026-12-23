@@ -39,7 +39,7 @@ class MediaBackend @Inject constructor(
         return try {
             analyse(known)
         } catch (e: IOException) {
-            if (known.cookiesPath != null || ErrorClassifier.classify(e.message, e) != ErrorKind.LOGIN_REQUIRED) throw e
+            if (known.cookiesPath != null || !ErrorClassifier.asksToSignIn(e)) throw e
             signedIn[item.id] = sessions.open(item.url) ?: throw e
             analyse(withSession(item))
         }

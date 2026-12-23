@@ -32,6 +32,10 @@ object ErrorClassifier {
         ErrorKind.ENGINE to listOf("failed to initialize", "ffmpeg not found", "ffprobe and ffmpeg not found"),
     )
 
+    /** The site itself says that signing in is the way through. */
+    fun asksToSignIn(error: Throwable): Boolean =
+        classify(error.message, error).let { it == ErrorKind.LOGIN_REQUIRED || it == ErrorKind.BOT_CHECK }
+
     fun classify(raw: String?, cause: Throwable? = null): ErrorKind {
         val text = listOfNotNull(raw, cause?.message).joinToString("\n").lowercase().replace('’', '\'')
         patterns.firstOrNull { (_, needles) -> needles.any { it in text } }?.let { return it.first }

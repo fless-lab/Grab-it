@@ -25,8 +25,10 @@ class BrowserSessions @Inject constructor(@ApplicationContext private val contex
     private val agentFile get() = File(dir, "agent")
 
     override fun open(url: String): SiteSession? = try {
-        val site = siteOf(url)
-        val text = site?.let { cookieFile(it, CookieManager.getInstance().getCookie(url), System.currentTimeMillis()) }
+        val page = accountPage(url)
+        val site = siteOf(page)
+        val cookies = CookieManager.getInstance().getCookie(page)?.takeIf { site != YOUTUBE || isSignedInToYouTube(it) }
+        val text = site?.let { cookieFile(it, cookies, System.currentTimeMillis()) }
         if (site == null || text == null) null else {
             dir.mkdirs()
             val file = File(dir, "$site.txt").apply { writeText(text) }
@@ -55,6 +57,15 @@ class BrowserSessions @Inject constructor(@ApplicationContext private val contex
     companion object {
         private val prefixes = listOf("www.", "m.", "mobile.", "old.", "web.")
         private const val KEEP_SECONDS = 30 * 24 * 3600L
+
+        private const val YOUTUBE = "youtube.com"
+
+        /** Short links belong to a site whose sign-in is kept under its main name. */
+        fun accountPage(url: String): String = if (siteOf(url) == "youtu.be") "https://www.youtube.com/" else url
+
+        /** YouTube gives cookies to every visitor: only a real account answers its question. */
+        fun isSignedInToYouTube(cookies: String): Boolean =
+            cookies.split(';').any { it.trim().substringBefore('=') in setOf("SAPISID", "__Secure-3PAPISID") }
 
         /** "reddit.com" for "https://www.reddit.com/…". Never shortened further: "co.uk" is not a site. */
         fun siteOf(url: String): String? {

@@ -9,7 +9,7 @@ fun errorMessage(error: Throwable): String = errorMessage(ErrorClassifier.classi
 fun errorMessage(kind: String?): String = when (ErrorKind.entries.firstOrNull { it.name == kind }) {
     ErrorKind.NETWORK -> "Can't reach the site. Check your connection, then retry."
     ErrorKind.EXPIRED -> "The site refused the download. Retry in a few minutes."
-    ErrorKind.BOT_CHECK -> "The site is limiting downloads for now. Retry later or on another network."
+    ErrorKind.BOT_CHECK -> "The site wants proof that you are a person. Retry later, or sign in to it in Grab'it's browser and turn on \"Stay signed in\"."
     ErrorKind.LOGIN_REQUIRED -> "This content needs an account. Sign in to the site in Grab'it's browser, then retry."
     ErrorKind.GEO -> "This content is blocked in your region."
     ErrorKind.UNSUPPORTED -> "This link isn't supported."

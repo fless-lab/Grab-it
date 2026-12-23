@@ -13,6 +13,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -25,6 +26,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import com.raouf.grabit.domain.model.linkIn
 
 @Composable
 fun UrlInputBar(
@@ -34,6 +36,7 @@ fun UrlInputBar(
     modifier: Modifier = Modifier,
 ) {
     val clipboard = LocalClipboardManager.current
+    val isLink = url.isBlank() || linkIn(url) != null
 
     Row(
         modifier = modifier
@@ -74,7 +77,7 @@ fun UrlInputBar(
             decorationBox = { inner ->
                 if (url.isBlank()) {
                     Text(
-                        text = "Paste a video link...",
+                        text = "Paste a link or search",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
                     )
@@ -90,8 +93,8 @@ fun UrlInputBar(
             modifier = Modifier.size(40.dp),
         ) {
             Icon(
-                imageVector = Icons.Rounded.Download,
-                contentDescription = "Download",
+                imageVector = if (isLink) Icons.Rounded.Download else Icons.Rounded.Search,
+                contentDescription = if (isLink) "Download" else "Search videos",
                 tint = if (url.isNotBlank()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f),
                 modifier = Modifier.size(20.dp),
             )

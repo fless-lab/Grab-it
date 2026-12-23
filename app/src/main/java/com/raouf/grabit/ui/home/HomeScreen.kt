@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.raouf.grabit.domain.model.Download
+import com.raouf.grabit.domain.model.linkIn
 import com.raouf.grabit.ui.components.DeleteBackground
 import com.raouf.grabit.ui.components.DeleteDialog
 import com.raouf.grabit.ui.components.DownloadActions
@@ -71,6 +72,7 @@ import com.raouf.grabit.ui.components.UrlInputBar
 @Composable
 fun HomeScreen(
     onNavigateToPreview: (url: String) -> Unit,
+    onSearch: (words: String) -> Unit,
     onNavigateToSettings: () -> Unit,
     onNavigateToBrowser: () -> Unit = {},
     onNavigateToSafeZone: () -> Unit = {},
@@ -201,7 +203,7 @@ fun HomeScreen(
                 onUrlChange = { urlInput = it },
                 onSubmit = {
                     if (urlInput.isNotBlank()) {
-                        onNavigateToPreview(urlInput.trim())
+                        linkIn(urlInput)?.let(onNavigateToPreview) ?: onSearch(urlInput.trim())
                         urlInput = ""
                     }
                 },

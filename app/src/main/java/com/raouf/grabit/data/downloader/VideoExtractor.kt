@@ -5,6 +5,8 @@ import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.raouf.grabit.domain.model.PlaylistEntry
 import com.raouf.grabit.domain.model.PlaylistInfo
+import com.raouf.grabit.domain.model.SearchResult
+import com.raouf.grabit.domain.model.SearchSite
 import com.raouf.grabit.domain.model.VideoFormat
 import com.raouf.grabit.domain.model.VideoInfo
 import com.raouf.grabit.domain.model.VideoSource
@@ -41,6 +43,25 @@ class VideoExtractor @Inject constructor(
         private const val TAG = "VideoExtractor"
         private const val CACHE_TTL_MS = 60 * 60 * 1000L // 1 hour
         private const val CACHE_MAX_SIZE = 20
+
+        internal fun searchResults(found: JsonObject): List<SearchResult> =
+            found.get("entries")?.takeIf { it.isJsonArray }?.asJsonArray?.toList().orEmpty().filter { it.isJsonObject }.mapNotNull { element ->
+                val entry = element.asJsonObject
+                fun text(key: String) = entry.get(key)?.takeIf { it.isJsonPrimitive }?.asString
+                fun number(key: String) = entry.get(key)?.takeIf { it.isJsonPrimitive }?.asDouble?.toLong()
+                // SoundCloud gives an address for programs first; the page is the one to keep and share
+                val url = text("url")?.takeIf { "://api." !in it } ?: text("webpage_url") ?: return@mapNotNull null
+                SearchResult(
+                    url = url,
+                    title = text("title") ?: return@mapNotNull null,
+                    thumbnail = entry.get("thumbnails")?.takeIf { it.isJsonArray }?.asJsonArray
+                        ?.lastOrNull { it.isJsonObject }?.asJsonObject?.get("url")?.asString,
+                    duration = number("duration"),
+                    author = text("channel") ?: text("uploader"),
+                    views = number("view_count"),
+                    live = text("live_status") == "is_live",
+                )
+            }
     }
 
     private data class CacheEntry(val info: VideoInfo, val timestamp: Long)
@@ -75,7 +96,7 @@ class VideoExtractor @Inject constructor(
         val root = try {
             analyse(null).also { infos.save(url, it) }
         } catch (e: IOException) {
-            if (ErrorClassifier.classify(e.message, e) != ErrorKind.LOGIN_REQUIRED) throw e
+            if (!ErrorClassifier.asksToSignIn(e)) throw e
             session = sessions.open(url) ?: throw e
             analyse(session)
         }
@@ -229,24 +250,6 @@ class VideoExtractor @Inject constructor(
             isAudioOnly = true,
         ))
 
-        // If we only got Best + Audio (no resolution tiers), add fallback mid-quality
-        if (result.size <= 2) {
-            result.add(1, VideoFormat(
-                formatId = "bv*[height<=720]+ba/b[height<=720]",
-                ext = "mp4",
-                quality = "720p",
-                filesize = null,
-                isAudioOnly = false,
-            ))
-            result.add(2, VideoFormat(
-                formatId = "bv*[height<=480]+ba/b[height<=480]",
-                ext = "mp4",
-                quality = "480p",
-                filesize = null,
-                isAudioOnly = false,
-            ))
-        }
-
         Log.d(TAG, "Parsed ${result.size} format options")
         return result
     }
@@ -291,6 +294,15 @@ class VideoExtractor @Inject constructor(
             }
         if (entries.isEmpty()) throw IOException("No video found in this playlist")
         PlaylistInfo(playlist.string("title") ?: "Playlist", playlist.string("uploader"), entries)
+    }
+
+    suspend fun search(words: String, site: SearchSite, count: Int): List<SearchResult> = withContext(Dispatchers.IO) {
+        val args = buildList {
+            addAll(listOf("--flat-playlist", "-J", "--no-warnings", "--socket-timeout", "15"))
+            jsRuntime.arg()?.let { addAll(listOf("--js-runtimes", it)) }
+            addAll(listOf("--", "${site.prefix}$count:$words"))
+        }
+        searchResults(parseObject(ytDlp(args)))
     }
 
     /** A direct address with video and audio in one stream, which the player can open. */
