@@ -1,5 +1,6 @@
 package com.raouf.grabit.data.security
 
+import android.content.Context
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
@@ -7,8 +8,8 @@ import androidx.fragment.app.FragmentActivity
 
 object BiometricHelper {
 
-    fun isAvailable(activity: FragmentActivity): Boolean {
-        val bm = BiometricManager.from(activity)
+    fun isAvailable(context: Context): Boolean {
+        val bm = BiometricManager.from(context)
         return bm.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK or
                 BiometricManager.Authenticators.DEVICE_CREDENTIAL) == BiometricManager.BIOMETRIC_SUCCESS
     }

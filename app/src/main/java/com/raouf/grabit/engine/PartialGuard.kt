@@ -22,8 +22,12 @@ class PartialGuard(private val bootId: BootId, private val io: CoroutineContext 
 
     private data class Entry(val name: String, val size: Long, val state: String?)
 
-    suspend fun checkpoint(dir: File) = withContext(io) {
-        val entries = partials(dir).mapNotNull { file ->
+    /**
+     * [live] while the download runs. Once it was stopped, the bytes and the position of a fragmented stream may
+     * not match any more, so the last record made while it ran is kept for those.
+     */
+    suspend fun checkpoint(dir: File, live: Boolean) = withContext(io) {
+        val entries = partials(dir).filter { live || !stateFile(dir, it.name).isFile }.mapNotNull { file ->
             try {
                 snapshot(file)?.also { FileOutputStream(file, true).use { out -> out.fd.sync() } }
             } catch (_: IOException) {
@@ -33,16 +37,22 @@ class PartialGuard(private val bootId: BootId, private val io: CoroutineContext 
         val kept = read(dir)?.second.orEmpty().filter { old ->
             entries.none { it.name == old.name } && File(dir, old.name).isFile
         }
-        write(dir, entries + kept)
+        try {
+            write(dir, entries + kept)
+        } catch (_: IOException) {
+            // A full disk: the previous record stays valid.
+        }
     }
 
-    /** Call before resuming. Does nothing unless the phone was restarted since the last checkpoint. */
+    /** Call before resuming. Without a phone restart only fragmented streams go back to their last record. */
     suspend fun restore(dir: File) = withContext(io) {
         val (boot, entries) = read(dir) ?: (null to emptyList())
-        val files = partials(dir)
-        if (boot == bootId.get() || (boot == null && files.isEmpty())) return@withContext
+        val files = partials(dir).filter { boot != bootId.get() || stateFile(dir, it.name).isFile }
+        if (files.isEmpty()) return@withContext
 
-        dir.listFiles().orEmpty().filter { FRAGMENT in it.name }.forEach { it.delete() }
+        dir.listFiles().orEmpty()
+            .filter { fragment -> FRAGMENT in fragment.name && files.any { fragment.name.startsWith(it.name) } }
+            .forEach { it.delete() }
         files.forEach { file ->
             // A stream that was completed after the last checkpoint lost its .part suffix.
             val entry = entries.find { it.name == file.name } ?: entries.find { it.name == "${file.name}$PART" }

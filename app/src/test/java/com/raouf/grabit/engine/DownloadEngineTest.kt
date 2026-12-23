@@ -467,4 +467,36 @@ class DownloadEngineTest {
         engine.stopAllForSystem()
         drain.await()
     }
+
+    @Test
+    fun emptyResultMarkerDownloadsAgainInsteadOfFailingForever() = runTest {
+        val engine = engine()
+        val id = engine.enqueue(request())
+        File(DownloadEngine.workRoot(ctx), "$id").apply { mkdirs() }.let { File(it, ".result").writeText("") }
+        engine.drain()
+        assertEquals(1, backend.runs.size)
+        assertEquals("COMPLETED", row(id).status)
+    }
+
+    @Test
+    fun fullDiskWaitsForSpaceEvenWhenMarkersCannotBeWritten() = runTest {
+        backend.body = { _, dir, _ ->
+            File(dir, ".attempt").mkdir()
+            throw java.io.IOException("write failed: No space left on device")
+        }
+        val engine = engine()
+        val id = engine.enqueue(request())
+        assertEquals(DrainResult.WAITING_CONSTRAINT, engine.drain())
+        assertEquals("STORAGE", row(id).waitReason)
+    }
+
+    @Test
+    fun retryPlannedFarAheadByAClockChangeRunsNow() = runTest {
+        val engine = engine()
+        val id = engine.enqueue(request())
+        dao.setNextRetryAt(id, 100_000_000L)
+        assertEquals(DrainResult.IDLE, engine.drain())
+        assertEquals(0L, testScheduler.currentTime)
+        assertEquals("COMPLETED", row(id).status)
+    }
 }

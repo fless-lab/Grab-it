@@ -5,6 +5,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -37,8 +38,12 @@ class DownloadLogStore @Inject constructor(@ApplicationContext ctx: Context) {
     @Synchronized
     private fun writeToDisk(id: Long) {
         val buffer = buffers[id] ?: return
-        dir.mkdirs()
-        fileOf(id).writeText(buffer.joinToString("\n"))
+        try {
+            dir.mkdirs()
+            fileOf(id).writeText(buffer.joinToString("\n"))
+        } catch (_: IOException) {
+            // A full disk: the log stays in memory, and must not take the download down with it.
+        }
     }
 
     private fun bufferOf(id: Long): ArrayDeque<String> = buffers.getOrPut(id) {

@@ -25,7 +25,7 @@ class Reconciler @Inject constructor(
         var changed = engine.requeueInterrupted()
         val rows = dao.getAll()
         rows.filter { it.status == DownloadStatus.COMPLETED.name }.forEach { row ->
-            val missing = row.filePath == null || !files.exists(row.filePath)
+            val missing = row.filePath == null || !isSameFile(files.size(row.filePath), row.fileSize)
             if (missing != row.fileMissing) {
                 dao.setFileMissing(row.id, missing)
                 changed++

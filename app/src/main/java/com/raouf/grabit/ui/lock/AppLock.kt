@@ -1,5 +1,8 @@
 package com.raouf.grabit.ui.lock
 
+import android.os.Bundle
+import android.app.Application
+import android.app.Activity
 import android.os.SystemClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -12,13 +15,22 @@ import javax.inject.Singleton
  * and a restarted app does.
  */
 @Singleton
-class AppLock(private val now: () -> Long) {
+class AppLock(private val now: () -> Long) : Application.ActivityLifecycleCallbacks {
 
     @Inject constructor() : this(SystemClock::elapsedRealtime)
 
     var unlocked by mutableStateOf(false)
         private set
     private var leftAt: Long? = null
+    private var visible = 0
+
+    override fun onActivityStarted(activity: Activity) { if (visible++ == 0) onReturn() }
+    override fun onActivityStopped(activity: Activity) { if (--visible == 0) onLeave() }
+    override fun onActivityCreated(activity: Activity, state: Bundle?) = Unit
+    override fun onActivityResumed(activity: Activity) = Unit
+    override fun onActivityPaused(activity: Activity) = Unit
+    override fun onActivitySaveInstanceState(activity: Activity, state: Bundle) = Unit
+    override fun onActivityDestroyed(activity: Activity) = Unit
 
     fun unlock() {
         unlocked = true

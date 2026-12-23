@@ -1,5 +1,8 @@
 package com.raouf.grabit.engine.host
 
+import android.util.Log
+import android.os.PowerManager
+import android.net.wifi.WifiManager
 import android.app.Service
 import android.content.Intent
 import android.content.pm.ServiceInfo
@@ -30,17 +33,41 @@ class DownloadForegroundService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        ServiceCompat.startForeground(
-            this, EngineNotifications.SUMMARY_ID, notifications.starting(), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC,
-        )
+        try {
+            ServiceCompat.startForeground(
+                this, EngineNotifications.SUMMARY_ID, notifications.starting(), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC,
+            )
+        } catch (e: IllegalStateException) {
+            Log.w("DownloadService", "Android refused to restart downloads from the background", e)
+            notifications.showResumePrompt()
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
         scope.launch {
-            while (host.run() == DrainResult.WAITING_CONSTRAINT) {
+            while (awake { host.run() } == DrainResult.WAITING_CONSTRAINT) {
                 notifications.showWaiting()
                 withTimeoutOrNull(RECHECK_MS) { connectivity.changes.first() }
             }
             stopSelf(startId)
         }
         return START_STICKY
+    }
+
+    /** A foreground service alone does not keep the processor and Wi-Fi running once the screen is off. */
+    @Suppress("DEPRECATION")
+    private suspend fun <T> awake(block: suspend () -> T): T {
+        val cpu = getSystemService(PowerManager::class.java)
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "grabit:downloads")
+        val wifi = applicationContext.getSystemService(WifiManager::class.java)
+            .createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "grabit:downloads")
+        cpu.acquire()
+        wifi.acquire()
+        try {
+            return block()
+        } finally {
+            wifi.release()
+            cpu.release()
+        }
     }
 
     override fun onTimeout(startId: Int, fgsType: Int) {

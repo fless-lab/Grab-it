@@ -1,5 +1,6 @@
 package com.raouf.grabit.engine
 
+import android.os.Build
 import com.raouf.grabit.engine.model.ErrorKind
 
 fun errorMessage(error: Throwable): String = errorMessage(ErrorClassifier.classify(error.message, error).name)
@@ -13,7 +14,12 @@ fun errorMessage(kind: String?): String = when (ErrorKind.entries.firstOrNull { 
     ErrorKind.GEO -> "This content is blocked in your region."
     ErrorKind.UNSUPPORTED -> "This link isn't supported."
     ErrorKind.FORMAT_UNAVAILABLE -> "This quality is no longer available. Pick another one."
-    ErrorKind.STORAGE -> "Couldn't save the file. Check your free space and download folder."
+    ErrorKind.STORAGE ->
+        if (Build.VERSION.SDK_INT in 1..Build.VERSION_CODES.P) {
+            "Couldn't save the file. Check your free space, and that Grab'it is allowed to use storage."
+        } else {
+            "Couldn't save the file. Check your free space and download folder."
+        }
     ErrorKind.ENGINE -> "The download engine had a problem. Update it in Settings, then retry."
     ErrorKind.UNKNOWN, null -> "Something went wrong with this link. Retry in a moment."
 }

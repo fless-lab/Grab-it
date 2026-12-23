@@ -12,7 +12,8 @@ interface DownloadDao {
     @Query("SELECT * FROM downloads WHERE isHidden = 0 ORDER BY createdAt DESC")
     fun observeAll(): Flow<List<DownloadEntity>>
 
-    @Query("SELECT * FROM downloads WHERE isHidden = 0 AND status IN ('QUEUED','EXTRACTING','DOWNLOADING','POST_PROCESSING','FINALIZING','PAUSED','WAITING') ORDER BY createdAt DESC")
+    /** Includes hidden downloads: never show their titles outside the Safe Zone. */
+    @Query("SELECT * FROM downloads WHERE status IN ('QUEUED','EXTRACTING','DOWNLOADING','POST_PROCESSING','FINALIZING','PAUSED','WAITING') ORDER BY createdAt DESC")
     fun observeActive(): Flow<List<DownloadEntity>>
 
     @Query("SELECT * FROM downloads WHERE isHidden = 1 ORDER BY createdAt DESC")
@@ -27,11 +28,18 @@ interface DownloadDao {
     @Query("SELECT * FROM downloads WHERE id = :id")
     suspend fun getById(id: Long): DownloadEntity?
 
-    @Query("SELECT * FROM downloads WHERE status = 'QUEUED' ORDER BY createdAt ASC")
+    @Query("SELECT * FROM downloads WHERE status = 'QUEUED' ORDER BY createdAt ASC, id ASC")
     suspend fun getQueued(): List<DownloadEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(entity: DownloadEntity): Long
+
+    /** All or nothing, in one disk write. */
+    @Insert
+    suspend fun insertAll(entities: List<DownloadEntity>): List<Long>
+
+    @Query("SELECT COUNT(*) FROM downloads WHERE filePath = :path")
+    suspend fun countByPath(path: String): Int
 
     @Query("UPDATE downloads SET status = 'COMPLETED', progress = 1.0, filePath = :path, fileSize = :size, completedAt = :time WHERE id = :id")
     suspend fun markCompleted(id: Long, path: String, size: Long, time: Long = System.currentTimeMillis())

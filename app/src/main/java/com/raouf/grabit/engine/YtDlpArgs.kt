@@ -26,7 +26,8 @@ data class ArgsInput(
 object YtDlpArgs {
 
     fun download(input: ArgsInput): List<String> = buildList {
-        addAll(listOf("-o", "${input.workDir.path}/${input.id}.%(ext)s"))
+        // The format is chosen again on every attempt: in the name, it keeps one from continuing another's bytes.
+        addAll(listOf("-o", "${input.workDir.path}/${input.id}.%(format_id).80B.%(ext)s"))
         addAll(listOf("--no-playlist", "--continue", "--no-mtime", "--newline"))
         addAll(listOf("--socket-timeout", "20", "--retries", "10", "--fragment-retries", "10"))
         addAll(listOf("--concurrent-fragments", "4"))
@@ -39,7 +40,7 @@ object YtDlpArgs {
         } else {
             addAll(listOf("--merge-output-format", "mp4"))
             if (!input.subLangs.isNullOrBlank()) {
-                addAll(listOf("--write-subs", "--embed-subs", "--sub-langs", input.subLangs, "--convert-subs", "srt"))
+                addAll(listOf("--write-subs", "--write-auto-subs", "--embed-subs", "--sub-langs", input.subLangs, "--convert-subs", "srt"))
             }
         }
         addAll(identity(input.cookiesPath, input.userAgent, input.jsRuntimeArg))

@@ -5,6 +5,9 @@ import com.google.gson.JsonParser
 import com.raouf.grabit.data.db.DownloadEntity
 import com.raouf.grabit.engine.model.EngineSettings
 import com.raouf.grabit.engine.model.JsRuntimeProvider
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
 import javax.inject.Inject
@@ -60,7 +63,7 @@ class MediaBackend @Inject constructor(
         var finalPath: String? = null
 
         gate.useEngine {
-            runner.run("download-${item.id}", args) { line ->
+            stoppingHelpers(workDir) { runner.run("download-${item.id}", args) { line ->
                 when {
                     tracker.onLine(line) -> emit(
                         BackendEvent.Progress(
@@ -74,10 +77,18 @@ class MediaBackend @Inject constructor(
                         if (postProcessors.any { it in line }) emit(BackendEvent.PostProcessing)
                     }
                 }
-            }
+            } }
         }
         return finalPath?.let(::File)?.takeIf { it.isFile }
             ?: throw IOException("yt-dlp finished without producing a file")
+    }
+
+    private suspend fun stoppingHelpers(workDir: File, block: suspend () -> Unit) {
+        try {
+            block()
+        } finally {
+            withContext(NonCancellable + Dispatchers.IO) { runner.killHelpers(workDir) }
+        }
     }
 
     /** yt-dlp only estimates the current stream; video and audio are separate streams. */

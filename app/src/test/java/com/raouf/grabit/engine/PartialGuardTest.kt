@@ -20,7 +20,7 @@ class PartialGuardTest {
     @Test
     fun bytesWrittenAfterTheCheckpointAreDroppedAfterARestart() = runTest {
         file("5.mp4.part").writeBytes(good)
-        guard.checkpoint(tmp.root)
+        guard.checkpoint(tmp.root, live = true)
         file("5.mp4.part").appendBytes(ByteArray(500))
         boot = "2"
         guard.restore(tmp.root)
@@ -30,7 +30,7 @@ class PartialGuardTest {
     @Test
     fun nothingIsLostWithoutARestart() = runTest {
         file("5.mp4.part").writeBytes(good)
-        guard.checkpoint(tmp.root)
+        guard.checkpoint(tmp.root, live = true)
         file("5.mp4.part").appendBytes(ByteArray(500))
         guard.restore(tmp.root)
         assertEquals(1500, file("5.mp4.part").length())
@@ -38,7 +38,7 @@ class PartialGuardTest {
 
     @Test
     fun unknownFilesAreDroppedAfterARestart() = runTest {
-        guard.checkpoint(tmp.root)
+        guard.checkpoint(tmp.root, live = true)
         file("5.mp4.part").writeBytes(good)
         boot = "2"
         guard.restore(tmp.root)
@@ -55,7 +55,7 @@ class PartialGuardTest {
     @Test
     fun streamCompletedAfterTheCheckpointGoesBackToPartial() = runTest {
         file("5.f137.mp4.part").writeBytes(good)
-        guard.checkpoint(tmp.root)
+        guard.checkpoint(tmp.root, live = true)
         file("5.f137.mp4.part").appendBytes(ByteArray(500))
         file("5.f137.mp4.part").renameTo(file("5.f137.mp4"))
         boot = "2"
@@ -68,7 +68,7 @@ class PartialGuardTest {
     fun fragmentPositionGoesBackWithItsBytes() = runTest {
         file("5.mp4.part").writeBytes(good)
         file("5.mp4.ytdl").writeText("""{"index":3}""")
-        guard.checkpoint(tmp.root)
+        guard.checkpoint(tmp.root, live = true)
         file("5.mp4.part").appendBytes(ByteArray(500))
         file("5.mp4.ytdl").writeText("""{"index":4}""")
         file("5.mp4.part-Frag5").writeText("x")
@@ -82,9 +82,33 @@ class PartialGuardTest {
     @Test
     fun aSecondRestartBeforeTheNextCheckpointKeepsTheGoodBytes() = runTest {
         file("5.mp4.part").writeBytes(good)
-        guard.checkpoint(tmp.root)
+        guard.checkpoint(tmp.root, live = true)
         boot = "2"; guard.restore(tmp.root)
         boot = "3"; guard.restore(tmp.root)
         assertArrayEquals(good, file("5.mp4.part").readBytes())
+    }
+
+    @Test
+    fun stoppedFragmentedStreamGoesBackToItsLastMatchingRecord() = runTest {
+        file("5.mp4.part").writeBytes(good)
+        file("5.mp4.ytdl").writeText("3")
+        guard.checkpoint(tmp.root, live = true)
+        // Killed after the fragment was added but before its position was saved.
+        file("5.mp4.part").appendBytes(ByteArray(500))
+        guard.checkpoint(tmp.root, live = false)
+        guard.restore(tmp.root)
+        assertArrayEquals(good, file("5.mp4.part").readBytes())
+        assertEquals("3", file("5.mp4.ytdl").readText())
+    }
+
+    @Test
+    fun fullDiskKeepsThePreviousRecord() = runTest {
+        file("5.mp4.part").writeBytes(good)
+        guard.checkpoint(tmp.root, live = true)
+        val before = file(".synced").readText()
+        file(".synced.tmp").mkdir() // makes writing fail
+        file("5.mp4.part").appendBytes(ByteArray(500))
+        guard.checkpoint(tmp.root, live = true)
+        assertEquals(before, file(".synced").readText())
     }
 }

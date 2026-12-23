@@ -31,6 +31,7 @@ data class NewDownload(
     val playlistTitle: String? = null,
     val cookiesPath: String? = null,
     val userAgent: String? = null,
+    val isHidden: Boolean = false,
 )
 
 data class LiveProgress(

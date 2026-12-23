@@ -14,6 +14,10 @@ interface FileAccess {
     fun delete(location: String): Boolean
 }
 
+/** [expected] is unknown for entries made by old versions. */
+fun isSameFile(actual: Long?, expected: Long?): Boolean =
+    actual != null && (expected == null || expected <= 0 || actual == expected)
+
 class AndroidFileAccess @Inject constructor(@ApplicationContext private val ctx: Context) : FileAccess {
 
     override fun size(location: String): Long? {

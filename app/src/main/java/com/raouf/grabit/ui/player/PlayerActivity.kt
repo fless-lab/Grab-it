@@ -1,5 +1,12 @@
 package com.raouf.grabit.ui.player
 
+import java.util.UUID
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.flow.first
+import com.raouf.grabit.ui.lock.AppLock
+import com.raouf.grabit.data.security.BiometricHelper
+import com.raouf.grabit.data.prefs.UserPreferences
+import com.raouf.grabit.MainActivity
 import android.app.PendingIntent
 import android.app.PictureInPictureParams
 import android.app.RemoteAction
@@ -129,6 +136,8 @@ class PlayerActivity : ComponentActivity() {
         }
     }
 
+    @Inject lateinit var appLock: AppLock
+    @Inject lateinit var prefs: UserPreferences
     @Inject lateinit var extractor: VideoExtractor
     @Inject lateinit var files: FileAccess
     @Inject lateinit var repository: DownloadRepository
@@ -156,6 +165,16 @@ class PlayerActivity : ComponentActivity() {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 updatePipParams()
             }
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        // The main screen asks for the unlock
+        if (!appLock.unlocked && BiometricHelper.isAvailable(this) && runBlocking { prefs.appLock.first() }) {
+            exoPlayer?.pause()
+            startActivity(Intent(this, MainActivity::class.java))
+            finish()
         }
     }
 
@@ -197,7 +216,7 @@ class PlayerActivity : ComponentActivity() {
         exoPlayer = player
 
         // MediaSession: enables system media notification (play/pause/seek in notification bar)
-        mediaSession = MediaSession.Builder(this, player).build()
+        mediaSession = MediaSession.Builder(this, player).setId(UUID.randomUUID().toString()).build()
 
         if (streaming && videoUrl != null) {
             // Streaming mode: CDN only (local temp file lacks audio during download)
@@ -357,8 +376,8 @@ class PlayerActivity : ComponentActivity() {
                                         PlayerAction("Retry") { recreate() }
                                     } else {
                                         PlayerAction("Watch online") {
-                                            startActivity(intent.putExtra("streaming", true))
-                                            finish()
+                                            intent.putExtra("streaming", true)
+                                            recreate()
                                         }
                                         PlayerAction("Download again") { downloadAgain() }
                                     }

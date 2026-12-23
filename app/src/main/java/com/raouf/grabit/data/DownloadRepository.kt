@@ -1,5 +1,10 @@
 package com.raouf.grabit.data
 
+import kotlinx.coroutines.async
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.CoroutineScope
+import com.raouf.grabit.engine.isSameFile
+import com.raouf.grabit.data.db.DownloadEntity
 import com.raouf.grabit.data.db.DownloadDao
 import com.raouf.grabit.domain.model.Download
 import com.raouf.grabit.domain.model.DownloadStatus
@@ -29,6 +34,8 @@ class DownloadRepository @Inject constructor(
     private val files: FileAccess,
     private val logs: DownloadLogStore,
 ) {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
     fun observeAll(): Flow<List<Download>> = dao.observeAll().map { list -> list.map { it.toDomain() } }
 
     fun observeHidden(): Flow<List<Download>> = dao.observeHidden().map { list -> list.map { it.toDomain() } }
@@ -37,10 +44,11 @@ class DownloadRepository @Inject constructor(
 
     fun progressOf(id: Long): Flow<LiveProgress?> = engine.progressOf(id)
 
-    suspend fun enqueue(vararg requests: NewDownload) {
-        requests.forEach { engine.enqueue(it) }
+    /** Finishes even if the screen that asked is closed meanwhile. */
+    suspend fun enqueue(vararg requests: NewDownload) = scope.async {
+        engine.enqueueAll(requests.toList())
         scheduler.kick()
-    }
+    }.await()
 
     /** Queues a bare link in the best quality. Works offline: the title is filled in once the site is reachable. */
     suspend fun enqueueLink(url: String) = enqueue(
@@ -71,7 +79,7 @@ class DownloadRepository @Inject constructor(
                 url = row.url, title = row.title, thumbnail = row.thumbnail, source = download.source,
                 formatId = row.formatId, quality = row.quality, isAudioOnly = row.isAudioOnly, subLangs = row.subLangs,
                 playlistId = row.playlistId, playlistTitle = row.playlistTitle, cookiesPath = row.cookiesPath,
-                userAgent = row.userAgent,
+                userAgent = row.userAgent, isHidden = row.isHidden,
             ),
         )
         delete(row.id, withFile = false)
@@ -81,13 +89,17 @@ class DownloadRepository @Inject constructor(
         val row = dao.getById(id) ?: return@withContext
         notifications.clearResult(id)
         if (row.status == DownloadStatus.COMPLETED.name) {
-            if (withFile) row.filePath?.let(files::delete)
+            if (withFile) row.filePath?.takeIf { ownsFile(row, it) }?.let(files::delete)
             dao.delete(id)
             logs.delete(id)
         } else {
             engine.cancel(id)
         }
     }
+
+    /** After a file is removed by hand, a later download can take the same name: that file is not this entry's. */
+    private suspend fun ownsFile(row: DownloadEntity, path: String): Boolean =
+        dao.countByPath(path) <= 1 && isSameFile(files.size(path), row.fileSize)
 
     suspend fun log(id: Long): String = withContext(Dispatchers.IO) { logs.read(id) }
 

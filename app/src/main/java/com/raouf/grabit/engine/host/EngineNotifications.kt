@@ -76,14 +76,14 @@ class EngineNotifications @Inject constructor(
     }
 
     override suspend fun onFinished(item: DownloadEntity) {
-        val title = if (item.isHidden) "Private download" else item.title
+        val title = displayTitle(item)
         if (item.status == DownloadStatus.COMPLETED.name) {
             val count = completedSinceOpened.incrementAndGet()
             val heading = if (count == 1) "Download complete" else "$count downloads complete"
             post(COMPLETED_ID, result(heading, title).build())
         } else {
             post(
-                childId(item.id),
+                resultId(item.id),
                 result("Couldn't download $title", errorMessage(item.errorKind))
                     .setStyle(NotificationCompat.BigTextStyle().bigText(errorMessage(item.errorKind)))
                     .addAction(R.drawable.ic_download, "Retry", action(EngineActionReceiver.RETRY, item.id))
@@ -101,7 +101,9 @@ class EngineNotifications @Inject constructor(
 
     fun clearResumePrompt() = manager.cancel(RESUME_ID)
 
-    fun clearResult(id: Long) = manager.cancel(childId(id))
+    fun clearResult(id: Long) = manager.cancel(resultId(id))
+
+    private fun displayTitle(row: DownloadEntity) = if (row.isHidden) "Private download" else row.title
 
     private fun summary(text: String): Notification = NotificationCompat.Builder(ctx, CHANNEL_ACTIVE)
         .setSmallIcon(R.drawable.ic_download)
@@ -128,7 +130,7 @@ class EngineNotifications @Inject constructor(
         val indeterminate = row.status == DownloadStatus.EXTRACTING.name || row.status == DownloadStatus.POST_PROCESSING.name
         return NotificationCompat.Builder(ctx, CHANNEL_ACTIVE)
             .setSmallIcon(R.drawable.ic_download)
-            .setContentTitle(row.title)
+            .setContentTitle(displayTitle(row))
             .setContentText(stage)
             .setProgress(100, (fraction * 100).toInt(), indeterminate)
             .setContentIntent(openApp())
@@ -167,11 +169,15 @@ class EngineNotifications @Inject constructor(
 
     private fun childId(id: Long) = CHILD_BASE + id.toInt()
 
+    /** Apart from [childId], which is cleared as soon as the download stops running. */
+    private fun resultId(id: Long) = RESULT_BASE + id.toInt()
+
     companion object {
         const val SUMMARY_ID = 4242
         private const val COMPLETED_ID = 4243
         private const val RESUME_ID = 4244
         private const val CHILD_BASE = 100_000
+        private const val RESULT_BASE = 1_000_000_000
         private const val CHANNEL_ACTIVE = "engine_active"
         private const val CHANNEL_RESULTS = "engine_results"
         private const val GROUP = "engine"

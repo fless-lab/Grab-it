@@ -17,10 +17,7 @@ class PlaylistDetailViewModel @Inject constructor(
     repository: DownloadRepository,
 ) : ViewModel() {
 
-    private val playlistId: String = run {
-        val raw = savedStateHandle.get<String>("playlistId") ?: ""
-        try { java.net.URLDecoder.decode(raw, "UTF-8") } catch (_: IllegalArgumentException) { raw }
-    }
+    private val playlistId: String = savedStateHandle.get<String>("playlistId").orEmpty()
 
     val actions = DownloadActions(repository, viewModelScope)
 

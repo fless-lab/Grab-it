@@ -59,6 +59,8 @@ class DownloadScheduler @Inject constructor(
         val job = JobInfo.Builder(JOB_ID, ComponentName(ctx, DownloadJobService::class.java))
             .setUserInitiated(true)
             .setPersisted(true)
+            // The default doubles up to 5 hours, far too long after space was freed
+            .setBackoffCriteria(10_000L, JobInfo.BACKOFF_POLICY_LINEAR)
             .setRequiredNetworkType(if (wifiOnly) JobInfo.NETWORK_TYPE_UNMETERED else JobInfo.NETWORK_TYPE_ANY)
             .build()
         return ctx.getSystemService(JobScheduler::class.java).schedule(job) == JobScheduler.RESULT_SUCCESS

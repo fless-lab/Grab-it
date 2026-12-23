@@ -33,6 +33,7 @@ class MediaBackendTest {
             return output
         }
         override fun kill(processId: String) = true
+        override fun killHelpers(dir: File) = Unit
     }
 
     private val runner = FakeRunner()

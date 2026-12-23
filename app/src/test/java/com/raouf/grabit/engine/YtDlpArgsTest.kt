@@ -60,7 +60,7 @@ class YtDlpArgsTest {
 
     @Test
     fun outputTemplateUsesIdNotTitle() =
-        assertEquals("/work/7/7.%(ext)s", YtDlpArgs.download(base).valueOf("-o"))
+        assertEquals("/work/7/7.%(format_id).80B.%(ext)s", YtDlpArgs.download(base).valueOf("-o"))
 
     @Test
     fun noCheckCertificatesAbsent() =

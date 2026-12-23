@@ -1,6 +1,7 @@
 package com.raouf.grabit.engine
 
 import android.content.Context
+import android.util.Log
 import com.raouf.grabit.data.db.DownloadDao
 import com.raouf.grabit.data.db.DownloadEntity
 import com.raouf.grabit.domain.model.DownloadStatus
@@ -43,6 +44,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
 import java.util.concurrent.atomic.AtomicReference
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -93,19 +95,25 @@ class DownloadEngine @Inject constructor(
     fun progressOf(id: Long): Flow<LiveProgress?> = progress.map { it[id] }.distinctUntilChanged()
 
     suspend fun enqueue(req: NewDownload): Long {
-        val id = dao.insert(
-            DownloadEntity(
-                url = req.url, title = req.title, thumbnail = req.thumbnail, source = req.source.name,
-                status = DownloadStatus.QUEUED.name, isAudioOnly = req.isAudioOnly, quality = req.quality,
-                formatId = req.formatId, createdAt = clock.now(), playlistId = req.playlistId,
-                playlistTitle = req.playlistTitle, subLangs = req.subLangs, cookiesPath = req.cookiesPath,
-                userAgent = req.userAgent,
-            ),
-        )
+        val id = dao.insert(req.toEntity())
         holdIfBlocked()
         wake.trySend(Unit)
         return id
     }
+
+    suspend fun enqueueAll(requests: List<NewDownload>) {
+        dao.insertAll(requests.map { it.toEntity() })
+        holdIfBlocked()
+        wake.trySend(Unit)
+    }
+
+    private fun NewDownload.toEntity() = DownloadEntity(
+        url = url, title = title, thumbnail = thumbnail, source = source.name,
+        status = DownloadStatus.QUEUED.name, isAudioOnly = isAudioOnly, quality = quality,
+        formatId = formatId, createdAt = clock.now(), playlistId = playlistId,
+        playlistTitle = playlistTitle, subLangs = subLangs, cookiesPath = cookiesPath,
+        userAgent = userAgent, isHidden = isHidden,
+    )
 
     suspend fun pause(id: Long) {
         val job = stateLock.withLock {
@@ -181,20 +189,32 @@ class DownloadEngine @Inject constructor(
     suspend fun drain(): DrainResult = drainLock.withLock {
         stopRequested = false
         releaseSatisfiedWaits()
+        var releasedAt = clock.now()
         supervisorScope {
             while (true) {
                 if (stopRequested) return@supervisorScope DrainResult.STOPPED
                 val limit = settings.maxConcurrent()
                 val now = clock.now()
+                if (now - releasedAt >= RELEASE_INTERVAL_MS) {
+                    releasedAt = now
+                    releaseSatisfiedWaits()
+                }
                 val nextRetryAt = stateLock.withLock {
                     val queued = dao.getQueued().filter { it.id !in running }
-                    val (due, later) = queued.partition { (it.nextRetryAt ?: 0L) <= now }
+                    val (due, later) = queued.partition { row ->
+                        // Further away than any delay we set: the phone's clock was moved back.
+                        row.nextRetryAt.let { it == null || it <= now || it - now > MAX_RETRY_DELAY_MS }
+                    }
                     due.take((limit - running.size).coerceAtLeast(0)).forEach { running[it.id] = start(it.id) }
                     if (running.isEmpty() && later.isEmpty()) return@supervisorScope idleResult()
                     later.minOfOrNull { it.nextRetryAt ?: 0L }
                 }
-                if (nextRetryAt == null) wake.receive()
-                else withTimeoutOrNull(nextRetryAt - now) { wake.receive() }
+                // Nothing announces freed space, so it is checked now and then.
+                val recheckAt = (releasedAt + RELEASE_INTERVAL_MS)
+                    .takeIf { dao.getByStatuses(listOf(DownloadStatus.WAITING.name)).isNotEmpty() }
+                val next = listOfNotNull(nextRetryAt, recheckAt).minOrNull()
+                if (next == null) wake.receive()
+                else withTimeoutOrNull((next - now).coerceAtLeast(1)) { wake.receive() }
             }
             @Suppress("UNREACHABLE_CODE")
             DrainResult.IDLE
@@ -212,13 +232,20 @@ class DownloadEngine @Inject constructor(
             withContext(NonCancellable) { transition(id, DownloadStatus.QUEUED) }
             throw e
         } catch (e: Exception) {
-            withContext(NonCancellable) { logs.append(id, "ERROR ${e.message ?: e}") }
-            handleFailure(id, e)
+            logs.append(id, "ERROR ${e.message ?: e}")
+            try {
+                handleFailure(id, e)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // For example a database that cannot be written on a full disk. The next start requeues the row.
+                Log.e(TAG, "Couldn't record the failure of download $id", e)
+            }
         } finally {
             withContext(NonCancellable) {
                 stateLock.withLock { running.remove(id) }
                 _progress.update { it - id }
-                if (dao.getById(id) != null) logs.flush(id)
+                logs.flush(id)
                 wake.trySend(Unit)
             }
         }
@@ -267,19 +294,21 @@ class DownloadEngine @Inject constructor(
         if (row.title.isBlank() || row.title == row.url) {
             dao.setInfo(id, prepared.title ?: row.title, row.thumbnail ?: prepared.thumbnail)
         }
-        prepared.totalBytes?.let { total ->
-            dao.setBytes(id, row.downloadedBytes, total, row.progress)
-            if (!hasRoom(total, dir)) {
-                transition(id, DownloadStatus.WAITING, wait = WaitReason.STORAGE)
-                return null
-            }
+        prepared.totalBytes?.let { dao.setBytes(id, row.downloadedBytes, it, row.progress) }
+        if (!hasRoom(id, prepared.totalBytes)) {
+            transition(id, DownloadStatus.WAITING, wait = WaitReason.STORAGE)
+            return null
         }
         if (!transition(id, DownloadStatus.DOWNLOADING)) return null
 
         val file = download(backend, row, prepared, dir)
         // The marker is trusted after a power cut, so the bytes must be on disk before it exists.
         withContext(Dispatchers.IO) { FileOutputStream(file, true).use { it.fd.sync() } }
-        File(dir, RESULT_MARKER).writeText(file.relativeTo(dir).path)
+        withContext(Dispatchers.IO) {
+            val temp = File(dir, "$RESULT_MARKER.tmp")
+            FileOutputStream(temp).use { it.write(file.relativeTo(dir).path.toByteArray()); it.fd.sync() }
+            if (!temp.renameTo(File(dir, RESULT_MARKER))) throw IOException("Couldn't record the finished file")
+        }
         return file
     }
 
@@ -292,7 +321,7 @@ class DownloadEngine @Inject constructor(
                 val checkpoints = launch {
                     while (true) {
                         delay(CHECKPOINT_INTERVAL_MS)
-                        guard.checkpoint(dir)
+                        guard.checkpoint(dir, live = true)
                     }
                 }
                 launch {
@@ -330,7 +359,7 @@ class DownloadEngine @Inject constructor(
         } finally {
             withContext(NonCancellable) {
                 last.get()?.let { save(row.id, it) }
-                guard.checkpoint(dir)
+                guard.checkpoint(dir, live = false)
             }
         }
     }
@@ -346,8 +375,12 @@ class DownloadEngine @Inject constructor(
         } else {
             ErrorPolicy.decide(kind, attempt)
         }
-        if (decision !is RetryDecision.WaitFor) dao.incrementAttempt(id)
-        File(workDir(id), ATTEMPT_MARKER).run { if (parentFile?.isDirectory == true) writeText("${row.downloadedBytes}") }
+        if (decision !is RetryDecision.WaitFor && decision != RetryDecision.RetryAfterEngineUpdate) dao.incrementAttempt(id)
+        try {
+            File(workDir(id), ATTEMPT_MARKER).run { if (parentFile?.isDirectory == true) writeText("${row.downloadedBytes}") }
+        } catch (_: IOException) {
+            // A full disk. Only used to count attempts.
+        }
 
         when (decision) {
             is RetryDecision.RetryAfter -> {
@@ -355,15 +388,18 @@ class DownloadEngine @Inject constructor(
                 transition(id, DownloadStatus.QUEUED, retryAt = clock.now() + decision.delayMs)
             }
             RetryDecision.RetryAfterEngineUpdate -> {
+                var repaired = true
                 try {
-                    withTimeoutOrNull(REPAIR_TIMEOUT_MS) { backendFor(row).repair() }
+                    // Another download can hold the engine for a long time: that is not a failed attempt.
+                    repaired = withTimeoutOrNull(REPAIR_TIMEOUT_MS) { backendFor(row).repair() } != null
                 } catch (e: CancellationException) {
                     withContext(NonCancellable) { transition(id, DownloadStatus.QUEUED) }
                     throw e
                 } catch (e: Exception) {
                     logs.append(id, "ERROR engine repair failed: ${e.message}")
                 }
-                transition(id, DownloadStatus.QUEUED)
+                if (repaired) dao.incrementAttempt(id)
+                transition(id, DownloadStatus.QUEUED, retryAt = if (repaired) null else clock.now() + REPAIR_TIMEOUT_MS)
             }
             is RetryDecision.WaitFor -> transition(id, DownloadStatus.WAITING, wait = decision.reason)
             RetryDecision.Fail -> fail(id, kind, error.message)
@@ -378,7 +414,7 @@ class DownloadEngine @Inject constructor(
 
     private fun onlineNetworkBackoff(attempt: Int): RetryDecision =
         if (attempt > ONLINE_NETWORK_TRIES) RetryDecision.Fail
-        else RetryDecision.RetryAfter((5_000L shl (attempt - 1)).coerceAtMost(300_000L))
+        else RetryDecision.RetryAfter((5_000L shl (attempt - 1)).coerceAtMost(MAX_RETRY_DELAY_MS))
 
     /** Bytes already there when the previous attempt failed, so that only new progress resets the attempt count. */
     private fun startBytes(row: DownloadEntity): Long =
@@ -415,7 +451,7 @@ class DownloadEngine @Inject constructor(
     private suspend fun releaseSatisfiedWaits() {
         dao.getByStatuses(listOf(DownloadStatus.WAITING.name)).forEach { row ->
             val released = when (row.waitReason) {
-                WaitReason.STORAGE.name -> hasRoom(row.totalBytes ?: MIN_FREE_BYTES, workDir(row.id))
+                WaitReason.STORAGE.name -> hasRoom(row.id, row.totalBytes)
                 else -> blockingReason() == null
             }
             if (released) requeue(row.id, resetAttempts = false)
@@ -429,9 +465,14 @@ class DownloadEngine @Inject constructor(
     }
 
     // The merged file exists next to its source streams for a while, so the full size is needed on top of what remains.
-    private fun hasRoom(total: Long, dir: File): Boolean {
-        val present = dir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
-        return freeSpace.bytes() >= (total - present).coerceAtLeast(0) + total
+    // What the other running downloads still have to write is not free either.
+    private fun hasRoom(id: Long, total: Long?): Boolean {
+        val reserved = _progress.value.values.filter { it.id != id }
+            .sumOf { ((it.totalBytes ?: 0L) - it.downloadedBytes).coerceAtLeast(0) }
+        val available = freeSpace.bytes() - reserved
+        if (total == null) return available >= MIN_FREE_BYTES
+        val present = workDir(id).walkTopDown().filter { it.isFile }.sumOf { it.length() }
+        return available >= (total - present).coerceAtLeast(0) + total
     }
 
     private suspend fun idleResult(): DrainResult =
@@ -450,7 +491,8 @@ class DownloadEngine @Inject constructor(
     private fun workDir(id: Long) = File(workRoot(ctx), "$id")
 
     private fun finishedWorkFile(dir: File): File? =
-        File(dir, RESULT_MARKER).takeIf { it.isFile }?.readText()?.let { File(dir, it) }?.takeIf { it.exists() }
+        File(dir, RESULT_MARKER).takeIf { it.isFile }?.readText()
+            ?.takeIf { it.isNotBlank() }?.let { File(dir, it) }?.takeIf { it.isFile }
 
     private fun BackendEvent.Progress.toLive(id: Long) =
         LiveProgress(id, fraction, downloadedBytes, totalBytes, speedBytesPerSec, etaSeconds)
@@ -463,6 +505,9 @@ class DownloadEngine @Inject constructor(
         private const val ATTEMPT_MARKER = ".attempt"
         private const val UI_INTERVAL_MS = 250L
         private const val CHECKPOINT_INTERVAL_MS = 10_000L
+        private const val TAG = "DownloadEngine"
+        private const val RELEASE_INTERVAL_MS = 30_000L
+        private const val MAX_RETRY_DELAY_MS = 300_000L
         private const val DB_INTERVAL_MS = 2_000L
         private const val REPAIR_TIMEOUT_MS = 60_000L
         private const val ONLINE_NETWORK_TRIES = 8

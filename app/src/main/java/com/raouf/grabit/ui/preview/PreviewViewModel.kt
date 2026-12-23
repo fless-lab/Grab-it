@@ -37,10 +37,9 @@ class PreviewViewModel @Inject constructor(
     private val repository: DownloadRepository,
 ) : ViewModel() {
 
-    private val url: String = run {
-        val raw = savedStateHandle.get<String>("url") ?: ""
-        try { java.net.URLDecoder.decode(raw, "UTF-8") } catch (_: Exception) { raw }
-    }
+    // Already decoded by the navigation library.
+    private val url: String = savedStateHandle.get<String>("url").orEmpty()
+    private var submitted = false
 
     private val _state = MutableStateFlow(PreviewState())
     val state = _state.asStateFlow()
@@ -97,6 +96,8 @@ class PreviewViewModel @Inject constructor(
     fun startDownload() {
         val info = _state.value.info ?: return
         val format = _state.value.selectedFormat ?: return
+        if (submitted) return
+        submitted = true
         val subLangs = if (_state.value.subtitlesEnabled) _state.value.selectedSubLangs else emptySet()
 
         viewModelScope.launch {
@@ -112,6 +113,8 @@ class PreviewViewModel @Inject constructor(
     }
 
     fun queueForLater() {
+        if (submitted) return
+        submitted = true
         viewModelScope.launch {
             repository.enqueueLink(url)
             _state.value = PreviewState(isLoading = false, downloadStarted = true)

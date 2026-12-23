@@ -1,5 +1,10 @@
 package com.raouf.grabit
 
+import androidx.core.content.ContextCompat
+import androidx.activity.result.contract.ActivityResultContracts
+import android.os.Build
+import android.content.pm.PackageManager
+import android.Manifest
 import android.app.DownloadManager
 import android.content.BroadcastReceiver
 import android.content.ClipboardManager
@@ -232,6 +237,7 @@ class MainActivity : FragmentActivity() {
                                     }
                                     prefs.setOnboardingDone()
                                     onboardingDone = true
+                                askForStorage()
                                 }
                             },
                         )
@@ -297,6 +303,18 @@ class MainActivity : FragmentActivity() {
         }
     }
 
+    private val storagePermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    private var askedForStorage = false
+
+    /** Up to Android 9, saving to the shared Download folder needs a permission. */
+    private fun askForStorage() {
+        if (Build.VERSION.SDK_INT > Build.VERSION_CODES.P || askedForStorage || !onboardingDone) return
+        val permission = Manifest.permission.WRITE_EXTERNAL_STORAGE
+        if (ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED) return
+        askedForStorage = true
+        lifecycleScope.launch { if (prefs.downloadDirUri.first() == null) storagePermission.launch(permission) }
+    }
+
     /** A phone without any screen lock has nothing to ask for. */
     private fun isLocked() = lockEnabled && !appLock.unlocked && BiometricHelper.isAvailable(this)
 
@@ -307,15 +325,11 @@ class MainActivity : FragmentActivity() {
         onSuccess = appLock::unlock,
     )
 
-    override fun onStop() {
-        super.onStop()
-        if (!isChangingConfigurations) appLock.onLeave()
-    }
-
     override fun onStart() {
         super.onStart()
         // Without a lock the app counts as unlocked: turning it on in the settings must not throw the user out
-        if (lockEnabled) appLock.onReturn() else appLock.unlock()
+        if (!lockEnabled) appLock.unlock()
+        askForStorage()
         if (isLocked()) askToUnlock()
         notifications.onAppOpened()
         lifecycleScope.launch { scheduler.kick() }

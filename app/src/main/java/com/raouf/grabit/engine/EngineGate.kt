@@ -53,11 +53,11 @@ class EngineGate @Inject constructor(
     }
 
     suspend fun update(force: Boolean = false): UpdateOutcome {
-        if (!force && isRecent()) return UpdateOutcome.SKIPPED_RECENT
+        if (!force && _ready.value == true && isRecent()) return UpdateOutcome.SKIPPED_RECENT
         return exclusively {
             when {
-                !force && isRecent() -> UpdateOutcome.SKIPPED_RECENT
                 _ready.value != true && !initialize() -> UpdateOutcome.FAILED
+                !force && isRecent() -> UpdateOutcome.SKIPPED_RECENT
                 else -> runUpdate()
             }
         }

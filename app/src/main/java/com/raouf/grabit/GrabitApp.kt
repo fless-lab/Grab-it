@@ -1,5 +1,6 @@
 package com.raouf.grabit
 
+import com.raouf.grabit.ui.lock.AppLock
 import android.app.Application
 import com.raouf.grabit.data.updater.YtDlpUpdateWorker
 import com.raouf.grabit.engine.EngineGate
@@ -14,6 +15,7 @@ import javax.inject.Inject
 @HiltAndroidApp
 class GrabitApp : Application() {
 
+    @Inject lateinit var appLock: AppLock
     @Inject lateinit var gate: EngineGate
     @Inject lateinit var reconciler: Reconciler
 
@@ -21,6 +23,7 @@ class GrabitApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        registerActivityLifecycleCallbacks(appLock)
         appScope.launch { gate.init() }
         appScope.launch { reconciler.reconcile() }
         YtDlpUpdateWorker.schedule(this)
