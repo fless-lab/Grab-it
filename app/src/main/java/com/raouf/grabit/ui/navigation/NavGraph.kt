@@ -8,8 +8,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import androidx.compose.ui.platform.LocalContext
-import com.raouf.grabit.domain.model.Download
-import com.raouf.grabit.domain.model.DownloadStatus
+import com.raouf.grabit.domain.model.isPlaylistUrl
 import com.raouf.grabit.ui.browser.BrowserScreen
 import com.raouf.grabit.ui.home.HomeScreen
 import com.raouf.grabit.ui.onboarding.OnboardingScreen
@@ -40,14 +39,7 @@ object Routes {
         "playlist_detail/${URLEncoder.encode(playlistId, "UTF-8")}"
 
     /** Route to the right screen based on URL type */
-    fun forUrl(url: String): String {
-        val lower = url.lowercase()
-        return if ("playlist?list=" in lower || "&list=" in lower || "/sets/" in lower) {
-            playlist(url)
-        } else {
-            preview(url)
-        }
-    }
+    fun forUrl(url: String): String = if (isPlaylistUrl(url)) playlist(url) else preview(url)
 }
 
 @Composable
@@ -114,26 +106,8 @@ fun GrabitNavGraph(
                         navController.navigate(Routes.SAFE_ZONE)
                     }
                 },
-                onDownloadClick = { download ->
-                    val isIncomplete = download.status in listOf(
-                        DownloadStatus.DOWNLOADING, DownloadStatus.PAUSED,
-                        DownloadStatus.WAITING, DownloadStatus.QUEUED,
-                        DownloadStatus.FAILED,
-                    )
-                    if (isIncomplete && !download.isAudioOnly) {
-                        PlayerActivity.launch(
-                            context, download.filePath ?: "", download.title,
-                            streaming = true, videoUrl = download.url,
-                            isAudioOnly = false, thumbnail = download.thumbnail,
-                        )
-                    } else if (download.filePath != null) {
-                        PlayerActivity.launch(
-                            context, download.filePath, download.title,
-                            streaming = false, videoUrl = download.url,
-                            isAudioOnly = download.isAudioOnly, thumbnail = download.thumbnail,
-                        )
-                    }
-                },
+                onPlay = { PlayerActivity.play(context, it) },
+                onWatchOnline = { PlayerActivity.watchOnline(context, it) },
                 onNavigateToPlaylistDetail = { playlistId ->
                     navController.navigate(Routes.playlistDetail(playlistId))
                 },
@@ -172,26 +146,8 @@ fun GrabitNavGraph(
             val context = LocalContext.current
             PlaylistDetailScreen(
                 onBack = { navController.popBackStack() },
-                onDownloadClick = { download ->
-                    val isIncomplete = download.status in listOf(
-                        DownloadStatus.DOWNLOADING, DownloadStatus.PAUSED,
-                        DownloadStatus.WAITING, DownloadStatus.QUEUED,
-                        DownloadStatus.FAILED,
-                    )
-                    if (isIncomplete && !download.isAudioOnly) {
-                        PlayerActivity.launch(
-                            context, download.filePath ?: "", download.title,
-                            streaming = true, videoUrl = download.url,
-                            isAudioOnly = false, thumbnail = download.thumbnail,
-                        )
-                    } else if (download.filePath != null) {
-                        PlayerActivity.launch(
-                            context, download.filePath, download.title,
-                            streaming = false, videoUrl = download.url,
-                            isAudioOnly = download.isAudioOnly, thumbnail = download.thumbnail,
-                        )
-                    }
-                },
+                onPlay = { PlayerActivity.play(context, it) },
+                onWatchOnline = { PlayerActivity.watchOnline(context, it) },
             )
         }
 
@@ -215,12 +171,7 @@ fun GrabitNavGraph(
             com.raouf.grabit.ui.safezone.SafeZoneScreen(
                 onBack = { navController.popBackStack() },
                 onDownloadClick = { download ->
-                    if (download.filePath != null) {
-                        PlayerActivity.launch(
-                            context, download.filePath, download.title,
-                            isAudioOnly = download.isAudioOnly, thumbnail = download.thumbnail,
-                        )
-                    }
+                    if (download.filePath != null) PlayerActivity.play(context, download)
                 },
             )
         }

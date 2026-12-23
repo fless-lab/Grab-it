@@ -130,6 +130,11 @@ fun PreviewScreen(
                         TextButton(onClick = { viewModel.retry() }) {
                             Text("Retry", color = MaterialTheme.colorScheme.primary)
                         }
+                        if (state.canQueueForLater) {
+                            TextButton(onClick = { viewModel.queueForLater() }) {
+                                Text("Download when I'm back online", color = MaterialTheme.colorScheme.primary)
+                            }
+                        }
                     }
                 }
             }
@@ -150,7 +155,7 @@ fun PreviewScreen(
                         )
                         Spacer(Modifier.height(12.dp))
                         Text(
-                            "Download started!",
+                            "Added to your downloads",
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onBackground,
                         )
@@ -341,10 +346,7 @@ fun PreviewScreen(
                         // Play (stream without downloading)
                         OutlinedButton(
                             onClick = {
-                                PlayerActivity.launch(
-                                    context, "", info.title,
-                                    streaming = true, videoUrl = info.url,
-                                )
+                                PlayerActivity.watchOnline(context, info.url, info.title, info.thumbnail)
                             },
                             modifier = Modifier
                                 .weight(1f)

@@ -12,22 +12,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SwipeToDismissBox
-import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -35,7 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.raouf.grabit.ui.components.DownloadCard
+import com.raouf.grabit.ui.components.DownloadListItem
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -82,7 +76,7 @@ fun SafeZoneScreen(
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        "Long-press a download to hide it here",
+                        "Open a finished download's menu to move it here",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
                     )
@@ -95,41 +89,10 @@ fun SafeZoneScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 items(downloads, key = { it.id }) { download ->
-                    val dismissState = rememberSwipeToDismissBoxState(
-                        confirmValueChange = { value ->
-                            if (value == SwipeToDismissBoxValue.EndToStart) {
-                                viewModel.unhide(download.id)
-                                true
-                            } else false
-                        },
+                    DownloadListItem(
+                        download, viewModel.actions, onPlay = onDownloadClick, onWatchOnline = {},
+                        modifier = Modifier.animateItem(),
                     )
-                    SwipeToDismissBox(
-                        state = dismissState,
-                        backgroundContent = {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .background(
-                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
-                                        shape = RoundedCornerShape(12.dp),
-                                    )
-                                    .padding(end = 20.dp),
-                                contentAlignment = Alignment.CenterEnd,
-                            ) {
-                                Icon(
-                                    Icons.Rounded.VisibilityOff,
-                                    contentDescription = "Unhide",
-                                    tint = MaterialTheme.colorScheme.primary,
-                                )
-                            }
-                        },
-                        enableDismissFromStartToEnd = false,
-                    ) {
-                        DownloadCard(
-                            download = download,
-                            onClick = { onDownloadClick(download) },
-                        )
-                    }
                 }
             }
         }

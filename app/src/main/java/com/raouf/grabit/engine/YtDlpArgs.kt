@@ -63,7 +63,7 @@ object YtDlpArgs {
 
     private fun format(formatId: String, isAudioOnly: Boolean, compatSort: Boolean): List<String> = when {
         isAudioOnly -> listOf("-f", Formats.AUDIO)
-        formatId == Formats.COMPAT_DEFAULT && compatSort -> listOf("-f", formatId, "-S", Formats.COMPAT_SORT)
+        compatSort && formatId.startsWith("bv") -> listOf("-f", formatId, "-S", Formats.COMPAT_SORT)
         else -> listOf("-f", formatId)
     }
 

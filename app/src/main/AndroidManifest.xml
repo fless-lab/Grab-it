@@ -107,11 +107,16 @@
             </intent-filter>
         </activity>
 
-        <!-- Download foreground service -->
-        <service
-            android:name=".service.DownloadService"
+        <!-- Shares files saved outside MediaStore (Android 8 and 9) -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
             android:exported="false"
-            android:foregroundServiceType="dataSync" />
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
 
         <!-- Download engine: job on Android 14+, foreground service before -->
         <service

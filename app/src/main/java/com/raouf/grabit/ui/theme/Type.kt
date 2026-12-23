@@ -75,8 +75,8 @@ val GrabitTypography = Typography(
     bodySmall = TextStyle(
         fontFamily = InterFont,
         fontWeight = FontWeight.Normal,
-        fontSize = 11.sp,
-        lineHeight = 16.sp,
+        fontSize = 12.sp,
+        lineHeight = 17.sp,
     ),
     // Labels (stats, progress, file sizes)
     labelLarge = TextStyle(
@@ -88,15 +88,15 @@ val GrabitTypography = Typography(
     labelMedium = TextStyle(
         fontFamily = InterFont,
         fontWeight = FontWeight.Medium,
-        fontSize = 11.sp,
+        fontSize = 12.sp,
         lineHeight = 16.sp,
-        letterSpacing = 0.3.sp,
+        letterSpacing = 0.2.sp,
     ),
     labelSmall = TextStyle(
         fontFamily = InterFont,
         fontWeight = FontWeight.Medium,
-        fontSize = 9.sp,
-        lineHeight = 12.sp,
-        letterSpacing = 0.5.sp,
+        fontSize = 11.sp,
+        lineHeight = 14.sp,
+        letterSpacing = 0.3.sp,
     ),
 )

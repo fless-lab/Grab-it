@@ -46,6 +46,10 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Installs next to the published app instead of replacing it.
+            applicationIdSuffix = ".dev"
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
@@ -80,6 +84,9 @@ android {
         buildConfig = true
     }
 }
+
+// The Firebase project only knows the published package: development builds run without it.
+tasks.matching { it.name == "processDebugGoogleServices" }.configureEach { enabled = false }
 
 ksp {
     arg("room.schemaLocation", "$projectDir/schemas")

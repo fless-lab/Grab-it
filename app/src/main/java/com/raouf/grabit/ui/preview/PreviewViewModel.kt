@@ -1,6 +1,5 @@
 package com.raouf.grabit.ui.preview
 
-import android.content.Context
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -8,10 +7,12 @@ import com.raouf.grabit.data.DownloadRepository
 import com.raouf.grabit.data.downloader.VideoExtractor
 import com.raouf.grabit.domain.model.VideoFormat
 import com.raouf.grabit.domain.model.VideoInfo
-import com.raouf.grabit.domain.model.VideoSource
-import com.raouf.grabit.service.DownloadService
+import com.raouf.grabit.engine.ErrorClassifier
+import com.raouf.grabit.engine.errorMessage
+import com.raouf.grabit.engine.model.ErrorKind
+import com.raouf.grabit.engine.model.NewDownload
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -21,6 +22,8 @@ data class PreviewState(
     val isLoading: Boolean = true,
     val info: VideoInfo? = null,
     val error: String? = null,
+    /** The site is unreachable for now: the link can still be queued. */
+    val canQueueForLater: Boolean = false,
     val selectedFormat: VideoFormat? = null,
     val downloadStarted: Boolean = false,
     val subtitlesEnabled: Boolean = false,
@@ -32,7 +35,6 @@ class PreviewViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val extractor: VideoExtractor,
     private val repository: DownloadRepository,
-    @ApplicationContext private val appContext: Context,
 ) : ViewModel() {
 
     private val url: String = run {
@@ -57,10 +59,13 @@ class PreviewViewModel @Inject constructor(
                     info = info,
                     selectedFormat = info.formats.firstOrNull(),
                 )
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _state.value = PreviewState(
                     isLoading = false,
-                    error = com.raouf.grabit.data.downloader.ErrorParser.friendlyMessage(e.message),
+                    error = errorMessage(e),
+                    canQueueForLater = ErrorClassifier.classify(e.message, e) == ErrorKind.NETWORK,
                 )
             }
         }
@@ -95,30 +100,21 @@ class PreviewViewModel @Inject constructor(
         val subLangs = if (_state.value.subtitlesEnabled) _state.value.selectedSubLangs else emptySet()
 
         viewModelScope.launch {
-            val subLangsStr = subLangs.joinToString(",").ifBlank { null }
-            val id = repository.createDownload(
-                url = info.url,
-                title = info.title,
-                thumbnail = info.thumbnail,
-                source = info.source,
-                isAudioOnly = format.isAudioOnly,
-                quality = format.quality,
-                formatId = format.formatId,
-                subLangs = subLangsStr,
+            repository.enqueue(
+                NewDownload(
+                    url = info.url, title = info.title, thumbnail = info.thumbnail, source = info.source,
+                    formatId = format.formatId, quality = format.quality, isAudioOnly = format.isAudioOnly,
+                    subLangs = subLangs.joinToString(",").ifBlank { null },
+                ),
             )
-
-            DownloadService.startDownload(
-                context = appContext,
-                id = id,
-                url = info.url,
-                title = info.title,
-                source = info.source,
-                formatId = format.formatId,
-                isAudioOnly = format.isAudioOnly,
-                subLangs = subLangs.joinToString(","),
-            )
-
             _state.value = _state.value.copy(downloadStarted = true)
+        }
+    }
+
+    fun queueForLater() {
+        viewModelScope.launch {
+            repository.enqueueLink(url)
+            _state.value = PreviewState(isLoading = false, downloadStarted = true)
         }
     }
 

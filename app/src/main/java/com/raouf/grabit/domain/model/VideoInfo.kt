@@ -32,6 +32,9 @@ data class PlaylistEntry(
     val duration: Long?,
 )
 
+fun isPlaylistUrl(url: String): Boolean =
+    listOf("playlist?list=", "&list=", "/sets/").any { it in url.lowercase() }
+
 enum class VideoSource(val displayName: String, val folder: String) {
     YOUTUBE("YouTube", "YouTube"),
     FACEBOOK("Facebook", "Facebook"),

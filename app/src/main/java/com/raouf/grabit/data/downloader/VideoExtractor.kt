@@ -2,21 +2,32 @@ package com.raouf.grabit.data.downloader
 
 import android.util.Log
 import com.google.gson.JsonObject
-import com.raouf.grabit.GrabitApp
+import com.google.gson.JsonParser
 import com.raouf.grabit.domain.model.PlaylistEntry
 import com.raouf.grabit.domain.model.PlaylistInfo
 import com.raouf.grabit.domain.model.VideoFormat
 import com.raouf.grabit.domain.model.VideoInfo
 import com.raouf.grabit.domain.model.VideoSource
-import com.yausername.youtubedl_android.YoutubeDL
-import com.yausername.youtubedl_android.YoutubeDLRequest
+import com.raouf.grabit.engine.EngineGate
+import com.raouf.grabit.engine.Formats
+import com.raouf.grabit.engine.YtDlpArgs
+import com.raouf.grabit.engine.YtDlpRunner
+import com.raouf.grabit.engine.model.EngineSettings
+import com.raouf.grabit.engine.model.JsRuntimeProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.IOException
+import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
-class VideoExtractor @Inject constructor() {
+class VideoExtractor @Inject constructor(
+    private val runner: YtDlpRunner,
+    private val gate: EngineGate,
+    private val settings: EngineSettings,
+    private val jsRuntime: JsRuntimeProvider,
+) {
 
     companion object {
         private const val TAG = "VideoExtractor"
@@ -37,7 +48,6 @@ class VideoExtractor @Inject constructor() {
         if (!forceRefresh) {
             synchronized(cache) { cache[url] }?.let { entry ->
                 if (System.currentTimeMillis() - entry.timestamp < CACHE_TTL_MS) {
-                    Log.d(TAG, "Cache hit for: $url")
                     return@withContext entry.info
                 } else {
                     synchronized(cache) { cache.remove(url) }
@@ -45,51 +55,19 @@ class VideoExtractor @Inject constructor() {
             }
         }
 
-        val ready = GrabitApp.ytdlReady.await()
-        if (!ready) throw Exception("yt-dlp failed to initialize")
+        val args = YtDlpArgs.infoJson(
+            url, Formats.COMPAT_DEFAULT, false, !settings.maxQuality(), null, null, jsRuntime.arg(),
+        )
+        val root = parseObject(ytDlp(args))
+        // Posts with several videos come back as a list; the first one is what gets downloaded.
+        val json = root.get("entries")?.takeIf { it.isJsonArray }?.asJsonArray
+            ?.firstOrNull { it.isJsonObject }?.asJsonObject ?: root
 
-        Log.d(TAG, "Extracting info for: $url")
-
-        val request = YoutubeDLRequest(url)
-        request.addOption("--dump-json")
-        request.addOption("--no-download")
-        request.addOption("--no-playlist")
-        request.addOption("--no-check-certificates")
-        request.addOption("--socket-timeout", "10")
-
-        val response = try {
-            YoutubeDL.getInstance().execute(request)
-        } catch (e: Exception) {
-            Log.e(TAG, "yt-dlp execute failed: ${e.message}", e)
-            throw Exception(ErrorParser.friendlyMessage(e.message))
-        }
-
-        val stdout = response.out
-        val stderr = response.err
-
-        Log.d(TAG, "stdout length: ${stdout?.length ?: 0}")
-        Log.d(TAG, "stderr: ${stderr?.take(500)}")
-
-        if (stdout.isNullOrBlank()) {
-            val errorMsg = stderr?.takeIf { it.isNotBlank() } ?: "No response from yt-dlp"
-            Log.e(TAG, "Empty stdout. stderr: $errorMsg")
-            throw Exception(ErrorParser.friendlyMessage(errorMsg))
-        }
-
-        val json = try {
-            com.google.gson.JsonParser.parseString(stdout).asJsonObject
-        } catch (e: Exception) {
-            Log.e(TAG, "JSON parse failed. stdout: ${stdout.take(200)}", e)
-            throw Exception("Failed to parse video info")
-        }
-
-        val title = json.get("title")?.asString ?: "Untitled"
-        val thumbnail = json.get("thumbnail")?.asString
-        val duration = json.get("duration")?.asLong
-        val uploader = json.get("uploader")?.asString
+        val title = json.string("title") ?: "Untitled"
+        val thumbnail = json.string("thumbnail")
+        val duration = json.get("duration")?.takeIf { it.isJsonPrimitive }?.asDouble?.toLong()
+        val uploader = json.string("uploader")
         val source = VideoSource.fromUrl(url)
-
-        Log.d(TAG, "Extracted: $title (${source.displayName})")
 
         val formats = parseFormats(json, duration)
         val subtitleLangs = parseSubtitleLanguages(json)
@@ -107,7 +85,6 @@ class VideoExtractor @Inject constructor() {
 
         // Cache the result
         synchronized(cache) { cache[url] = CacheEntry(info, System.currentTimeMillis()) }
-        Log.d(TAG, "Cached extraction for: $url")
 
         info
     }
@@ -115,14 +92,14 @@ class VideoExtractor @Inject constructor() {
     private fun parseSubtitleLanguages(json: JsonObject): List<String> {
         val langs = mutableSetOf<String>()
         // Manual subtitles (higher quality)
-        json.getAsJsonObject("subtitles")?.keySet()?.let { langs.addAll(it) }
+        json.get("subtitles")?.takeIf { it.isJsonObject }?.asJsonObject?.keySet()?.let { langs.addAll(it) }
         // Auto-generated captions
-        json.getAsJsonObject("automatic_captions")?.keySet()?.let { langs.addAll(it) }
+        json.get("automatic_captions")?.takeIf { it.isJsonObject }?.asJsonObject?.keySet()?.let { langs.addAll(it) }
         return langs.sorted()
     }
 
     private fun parseFormats(json: JsonObject, duration: Long?): List<VideoFormat> {
-        val formatsArray = json.getAsJsonArray("formats")
+        val formatsArray = json.get("formats")?.takeIf { it.isJsonArray }?.asJsonArray
         if (formatsArray == null || formatsArray.size() == 0) {
             Log.w(TAG, "No formats array, using defaults")
             return defaultFormats()
@@ -140,8 +117,8 @@ class VideoExtractor @Inject constructor() {
         val rawFormats = formatsArray.mapNotNull { element ->
             try {
                 val f = element.asJsonObject
-                val vcodec = f.get("vcodec")?.asString
-                val acodec = f.get("acodec")?.asString
+                val vcodec = f.string("vcodec")
+                val acodec = f.string("acodec")
                 val height = f.get("height")?.takeIf { !it.isJsonNull }?.asNumber?.toInt()
                 val filesize = f.get("filesize")?.takeIf { !it.isJsonNull }?.asNumber?.toLong()
                     ?: f.get("filesize_approx")?.takeIf { !it.isJsonNull }?.asNumber?.toLong()
@@ -185,7 +162,7 @@ class VideoExtractor @Inject constructor() {
         val bestTotalSize = sumSizes(bestVideoSize, bestAudioSize)
 
         result.add(VideoFormat(
-            formatId = "bestvideo+bestaudio/best",
+            formatId = Formats.COMPAT_DEFAULT,
             ext = "mp4",
             quality = "Best",
             filesize = bestTotalSize,
@@ -211,7 +188,7 @@ class VideoExtractor @Inject constructor() {
             val totalSize = sumSizes(videoSize, bestAudioSize)
 
             result.add(VideoFormat(
-                formatId = "bestvideo[height<=$targetHeight]+bestaudio/best[height<=$targetHeight]",
+                formatId = "bv*[height<=$targetHeight]+ba/b[height<=$targetHeight]",
                 ext = "mp4",
                 quality = label,
                 filesize = totalSize,
@@ -222,7 +199,7 @@ class VideoExtractor @Inject constructor() {
         // Audio formats
         val bestAudioFilesize = bestAudioSize ?: audioFormats.firstOrNull()?.filesize
         result.add(VideoFormat(
-            formatId = "bestaudio",
+            formatId = Formats.AUDIO,
             ext = "mp3",
             quality = "Audio MP3",
             filesize = bestAudioFilesize,
@@ -232,14 +209,14 @@ class VideoExtractor @Inject constructor() {
         // If we only got Best + Audio (no resolution tiers), add fallback mid-quality
         if (result.size <= 2) {
             result.add(1, VideoFormat(
-                formatId = "bestvideo[height<=720]+bestaudio/best[height<=720]",
+                formatId = "bv*[height<=720]+ba/b[height<=720]",
                 ext = "mp4",
                 quality = "720p",
                 filesize = null,
                 isAudioOnly = false,
             ))
             result.add(2, VideoFormat(
-                formatId = "bestvideo[height<=480]+bestaudio/best[height<=480]",
+                formatId = "bv*[height<=480]+ba/b[height<=480]",
                 ext = "mp4",
                 quality = "480p",
                 filesize = null,
@@ -262,97 +239,58 @@ class VideoExtractor @Inject constructor() {
     }
 
     private fun defaultFormats(): List<VideoFormat> = listOf(
-        VideoFormat("bestvideo+bestaudio/best", "mp4", "Best", null, false),
-        VideoFormat("bestvideo[height<=720]+bestaudio/best[height<=720]", "mp4", "720p", null, false),
-        VideoFormat("bestvideo[height<=480]+bestaudio/best[height<=480]", "mp4", "480p", null, false),
-        VideoFormat("bestaudio", "mp3", "Audio MP3", null, true),
+        VideoFormat(Formats.COMPAT_DEFAULT, "mp4", "Best", null, false),
+        VideoFormat("bv*[height<=720]+ba/b[height<=720]", "mp4", "720p", null, false),
+        VideoFormat("bv*[height<=480]+ba/b[height<=480]", "mp4", "480p", null, false),
+        VideoFormat(Formats.AUDIO, "mp3", "Audio MP3", null, true),
     )
 
-    fun isPlaylistUrl(url: String): Boolean {
-        val lower = url.lowercase()
-        return "playlist?list=" in lower || "/sets/" in lower || "&list=" in lower
-    }
-
     suspend fun extractPlaylist(url: String): PlaylistInfo = withContext(Dispatchers.IO) {
-        val ready = GrabitApp.ytdlReady.await()
-        if (!ready) throw Exception("yt-dlp failed to initialize")
-
-        Log.d(TAG, "Extracting playlist: $url")
-
-        val request = YoutubeDLRequest(url)
-        request.addOption("--flat-playlist")
-        request.addOption("--dump-json")
-        request.addOption("--no-download")
-        request.addOption("--no-check-certificates")
-
-        val response = YoutubeDL.getInstance().execute(request)
-        val stdout = response.out
-
-        if (stdout.isNullOrBlank()) {
-            throw Exception(response.err?.take(200) ?: "No response from yt-dlp")
+        val args = buildList {
+            addAll(listOf("--flat-playlist", "-J", "--no-warnings", "--socket-timeout", "20"))
+            jsRuntime.arg()?.let { addAll(listOf("--js-runtimes", it)) }
+            addAll(listOf("--", url))
         }
-
-        // Each line is a JSON object for one video
-        val entries = stdout.trim().lines().mapNotNull { line ->
-            try {
-                val json = com.google.gson.JsonParser.parseString(line).asJsonObject
-                val videoUrl = json.get("url")?.asString
-                    ?: json.get("webpage_url")?.asString
-                    ?: return@mapNotNull null
+        val playlist = parseObject(ytDlp(args))
+        val entries = playlist.get("entries")?.takeIf { it.isJsonArray }?.asJsonArray?.toList().orEmpty()
+            .filter { it.isJsonObject }
+            .mapNotNull { element ->
+                val entry = element.asJsonObject
+                val videoUrl = entry.string("url") ?: entry.string("webpage_url") ?: return@mapNotNull null
                 PlaylistEntry(
                     url = videoUrl,
-                    title = json.get("title")?.asString ?: "Untitled",
-                    thumbnail = json.get("thumbnail")?.takeIf { !it.isJsonNull }?.asString
-                        ?: json.get("thumbnails")?.takeIf { it.isJsonArray && it.asJsonArray.size() > 0 }
-                            ?.asJsonArray?.last()?.asJsonObject?.get("url")?.asString,
-                    duration = json.get("duration")?.takeIf { !it.isJsonNull }?.asNumber?.toLong(),
+                    title = entry.string("title") ?: "Untitled",
+                    thumbnail = entry.string("thumbnail")
+                        ?: entry.get("thumbnails")?.takeIf { it.isJsonArray }?.asJsonArray
+                            ?.lastOrNull { it.isJsonObject }?.asJsonObject?.string("url"),
+                    duration = entry.get("duration")?.takeIf { it.isJsonPrimitive }?.asDouble?.toLong(),
                 )
-            } catch (_: Exception) { null }
+            }
+        if (entries.isEmpty()) throw IOException("No video found in this playlist")
+        PlaylistInfo(playlist.string("title") ?: "Playlist", playlist.string("uploader"), entries)
+    }
+
+    /** A direct address with video and audio in one stream, which the player can open. */
+    suspend fun getStreamUrl(url: String): String {
+        val args = buildList {
+            addAll(listOf("--get-url", "-f", "b[ext=mp4]/b", "--no-playlist", "--no-warnings", "--socket-timeout", "20"))
+            jsRuntime.arg()?.let { addAll(listOf("--js-runtimes", it)) }
+            addAll(listOf("--", url))
         }
-
-        if (entries.isEmpty()) throw Exception("No videos found in playlist")
-
-        // Try to get playlist title from first entry
-        val firstJson = try {
-            com.google.gson.JsonParser.parseString(stdout.trim().lines().first()).asJsonObject
-        } catch (_: Exception) { null }
-
-        PlaylistInfo(
-            title = firstJson?.get("playlist_title")?.takeIf { !it.isJsonNull }?.asString ?: "Playlist",
-            uploader = firstJson?.get("playlist_uploader")?.takeIf { !it.isJsonNull }?.asString,
-            entries = entries,
-        )
+        return ytDlp(args).lines().map { it.trim() }.firstOrNull { it.startsWith("http") }
+            ?: throw IOException("Requested format is not available")
     }
 
-    /**
-     * Extract a direct streaming URL for live playback via ExoPlayer.
-     * Uses a muxed format (video+audio combined) so ExoPlayer can play it directly.
-     * Works for YouTube DASH, Instagram, TikTok, etc.
-     */
-    suspend fun getStreamUrl(url: String): String = withContext(Dispatchers.IO) {
-        GrabitApp.ytdlReady.await()
-        Log.d(TAG, "Extracting stream URL for: $url")
+    private suspend fun ytDlp(args: List<String>): String =
+        gate.useEngine { runner.run("extract-${processCount.incrementAndGet()}", args) {} }
 
-        val request = YoutubeDLRequest(url)
-        request.addOption("--get-url")
-        request.addOption("-f", "best[ext=mp4]/best")
-        request.addOption("--no-playlist")
-        request.addOption("--no-check-certificates")
-        request.addOption("--socket-timeout", "10")
-
-        val response = YoutubeDL.getInstance().execute(request)
-        val streamUrl = response.out?.trim()?.lines()?.firstOrNull()
-
-        if (streamUrl.isNullOrBlank()) {
-            throw Exception("Could not extract stream URL")
-        }
-
-        Log.d(TAG, "Stream URL extracted (${streamUrl.length} chars)")
-        streamUrl
+    private fun parseObject(out: String): JsonObject {
+        val start = out.indexOf('{')
+        if (start < 0) throw IOException("yt-dlp returned no media information")
+        return JsonParser.parseString(out.substring(start)).asJsonObject
     }
 
-    fun isSupportedUrl(url: String): Boolean {
-        val lower = url.lowercase()
-        return lower.startsWith("http://") || lower.startsWith("https://")
-    }
+    private fun JsonObject.string(key: String): String? = get(key)?.takeIf { it.isJsonPrimitive }?.asString
+
+    private val processCount = AtomicInteger()
 }

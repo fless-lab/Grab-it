@@ -47,6 +47,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -58,29 +59,39 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
-import com.raouf.grabit.GrabitApp
 import com.raouf.grabit.R
+import com.raouf.grabit.data.DownloadRepository
+import com.raouf.grabit.data.downloader.VideoExtractor
+import com.raouf.grabit.domain.model.Download
+import com.raouf.grabit.domain.model.DownloadStatus
+import com.raouf.grabit.domain.model.VideoSource
+import com.raouf.grabit.engine.FileAccess
+import com.raouf.grabit.engine.errorMessage
 import com.raouf.grabit.ui.theme.GrabitTheme
-import com.yausername.youtubedl_android.YoutubeDL
-import com.yausername.youtubedl_android.YoutubeDLRequest
+import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.io.File
+import javax.inject.Inject
 
+@AndroidEntryPoint
 class PlayerActivity : ComponentActivity() {
 
     companion object {
@@ -91,25 +102,36 @@ class PlayerActivity : ComponentActivity() {
         private const val ACTION_PIP_REWIND = "com.raouf.grabit.PIP_REWIND"
         private const val SKIP_MS = 10_000L
 
-        fun launch(
-            context: Context,
-            filePath: String,
-            title: String,
-            streaming: Boolean = false,
-            videoUrl: String? = null,
-            isAudioOnly: Boolean = false,
-            thumbnail: String? = null,
-        ) {
-            context.startActivity(Intent(context, PlayerActivity::class.java).apply {
-                putExtra("filePath", filePath)
-                putExtra("title", title)
-                putExtra("streaming", streaming)
-                putExtra("isAudioOnly", isAudioOnly)
-                if (videoUrl != null) putExtra("videoUrl", videoUrl)
-                if (thumbnail != null) putExtra("thumbnail", thumbnail)
-            })
+        fun play(context: Context, download: Download) = launch(context, download, online = false)
+
+        /** Plays from the site, without waiting for the download. */
+        fun watchOnline(context: Context, download: Download) = launch(context, download, online = true)
+
+        fun watchOnline(context: Context, url: String, title: String, thumbnail: String?) = watchOnline(
+            context,
+            Download(
+                id = -1, url = url, title = title, thumbnail = thumbnail, source = VideoSource.fromUrl(url),
+                status = DownloadStatus.QUEUED,
+            ),
+        )
+
+        private fun launch(context: Context, download: Download, online: Boolean) {
+            context.startActivity(
+                Intent(context, PlayerActivity::class.java)
+                    .putExtra("downloadId", download.id)
+                    .putExtra("filePath", download.filePath.orEmpty())
+                    .putExtra("title", download.title)
+                    .putExtra("streaming", online)
+                    .putExtra("isAudioOnly", download.isAudioOnly)
+                    .putExtra("videoUrl", download.url)
+                    .putExtra("thumbnail", download.thumbnail),
+            )
         }
     }
+
+    @Inject lateinit var extractor: VideoExtractor
+    @Inject lateinit var files: FileAccess
+    @Inject lateinit var repository: DownloadRepository
 
     private var exoPlayer: ExoPlayer? = null
     private var mediaSession: MediaSession? = null
@@ -157,13 +179,10 @@ class PlayerActivity : ComponentActivity() {
             addAction(ACTION_PIP_FORWARD)
             addAction(ACTION_PIP_REWIND)
         }
-        registerReceiver(pipReceiver, filter, RECEIVER_NOT_EXPORTED)
-
-        // Track fallback state
-        var fallbackAttempted = false
+        ContextCompat.registerReceiver(this, pipReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
 
         // Create player (no error listener here, added per-mode below)
-        val player = ExoPlayer.Builder(this).build().apply {
+        val player = ExoPlayer.Builder(this, DefaultRenderersFactory(this).setEnableDecoderFallback(true)).build().apply {
             addListener(object : Player.Listener {
                 override fun onVideoSizeChanged(videoSize: VideoSize) {
                     if (videoSize.width > 0 && videoSize.height > 0) {
@@ -185,13 +204,13 @@ class PlayerActivity : ComponentActivity() {
             player.addListener(object : Player.Listener {
                 override fun onPlayerError(error: PlaybackException) {
                     Log.e(TAG, "Stream playback error: ${error.message}")
-                    playbackError = "Stream error, try again later"
+                    playbackError = "The site stopped sending the video. Retry in a moment."
                 }
             })
             isLoading = true
             scope.launch {
                 try {
-                    val streamUrl = extractStreamUrl(videoUrl)
+                    val streamUrl = extractor.getStreamUrl(videoUrl)
                     Log.d(TAG, "Streaming from CDN")
                     val metadata = MediaMetadata.Builder()
                         .setTitle(title)
@@ -203,36 +222,20 @@ class PlayerActivity : ComponentActivity() {
                     player.prepare()
                     player.playWhenReady = true
                     isLoading = false
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     Log.e(TAG, "Stream URL extraction failed: ${e.message}")
                     isLoading = false
-                    playbackError = "Stream unavailable, try again later"
+                    playbackError = errorMessage(e)
                 }
             }
         } else {
-            // Normal mode: play local file, fallback to CDN on error
             player.addListener(object : Player.Listener {
                 override fun onPlayerError(error: PlaybackException) {
-                    if (!fallbackAttempted && videoUrl != null) {
-                        Log.w(TAG, "Local playback failed, trying CDN: ${error.message}")
-                        fallbackAttempted = true
-                        playbackError = null
-                        isLoading = true
-                        scope.launch {
-                            try {
-                                val streamUrl = extractStreamUrl(videoUrl)
-                                player.setMediaItem(MediaItem.fromUri(Uri.parse(streamUrl)))
-                                player.prepare()
-                                player.playWhenReady = true
-                                isLoading = false
-                            } catch (e: Exception) {
-                                isLoading = false
-                                playbackError = "Playback error: ${error.localizedMessage}"
-                            }
-                        }
-                    } else {
-                        playbackError = "Playback error: ${error.localizedMessage}"
-                    }
+                    Log.e(TAG, "Local playback failed", error)
+                    playbackError = if (files.exists(filePath)) "This phone can't play this file."
+                    else "This file was moved or deleted."
                 }
             })
             val uri = buildFileUri(filePath)
@@ -350,24 +353,16 @@ class PlayerActivity : ComponentActivity() {
                                         textAlign = TextAlign.Center,
                                     )
                                     Spacer(Modifier.height(16.dp))
-                                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                        TextButton(
-                                            onClick = {
-                                                playbackError = null
-                                                player.prepare()
-                                                player.playWhenReady = true
-                                            },
-                                            shape = RoundedCornerShape(8.dp),
-                                        ) {
-                                            Text("Retry", color = Color.White)
+                                    if (streaming) {
+                                        PlayerAction("Retry") { recreate() }
+                                    } else {
+                                        PlayerAction("Watch online") {
+                                            startActivity(intent.putExtra("streaming", true))
+                                            finish()
                                         }
-                                        TextButton(
-                                            onClick = { finish() },
-                                            shape = RoundedCornerShape(8.dp),
-                                        ) {
-                                            Text("Go back", color = Color.White.copy(alpha = 0.6f))
-                                        }
+                                        PlayerAction("Download again") { downloadAgain() }
                                     }
+                                    PlayerAction("Go back") { finish() }
                                 }
                             }
                             isAudioOnly -> {
@@ -467,30 +462,11 @@ class PlayerActivity : ComponentActivity() {
         }
     }
 
-    /**
-     * Extract a direct streaming URL from yt-dlp for live playback.
-     * Uses a muxed format (video+audio in one stream) so ExoPlayer plays it directly.
-     */
-    private suspend fun extractStreamUrl(videoUrl: String): String = withContext(Dispatchers.IO) {
-        GrabitApp.ytdlReady.await()
-        Log.d(TAG, "Extracting stream URL for: $videoUrl")
-
-        val request = YoutubeDLRequest(videoUrl)
-        request.addOption("--get-url")
-        request.addOption("-f", "best[ext=mp4]/best")
-        request.addOption("--no-playlist")
-        request.addOption("--no-check-certificates")
-        request.addOption("--socket-timeout", "10")
-
-        val response = YoutubeDL.getInstance().execute(request)
-        val url = response.out?.trim()?.lines()?.firstOrNull()
-
-        if (url.isNullOrBlank()) {
-            throw Exception("No stream URL found")
+    private fun downloadAgain() {
+        lifecycleScope.launch {
+            repository.getById(intent.getLongExtra("downloadId", -1))?.let { repository.redownload(it) }
+            finish()
         }
-
-        Log.d(TAG, "Stream URL extracted (${url.length} chars)")
-        url
     }
 
     @RequiresApi(Build.VERSION_CODES.O)
@@ -582,4 +558,9 @@ class PlayerActivity : ComponentActivity() {
         scope.cancel()
         try { unregisterReceiver(pipReceiver) } catch (_: Exception) { }
     }
+}
+
+@Composable
+private fun PlayerAction(label: String, onClick: () -> Unit) {
+    TextButton(onClick = onClick) { Text(label, color = Color.White) }
 }

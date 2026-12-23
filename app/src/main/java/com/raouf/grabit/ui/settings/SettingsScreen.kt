@@ -21,8 +21,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Coffee
 import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -162,10 +164,33 @@ fun SettingsScreen(
             )
 
             SettingToggle(
-                title = "WiFi only",
-                subtitle = "Only download when connected to WiFi",
+                title = "Wi-Fi only",
+                subtitle = "Never use mobile data. Downloads wait for Wi-Fi.",
                 checked = wifiOnly,
                 onCheckedChange = viewModel::setWifiOnly,
+            )
+
+            val maxConcurrent by viewModel.maxConcurrent.collectAsStateWithLifecycle()
+            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Downloads at the same time", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
+                    Text("Others wait in the queue", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                IconButton(onClick = { viewModel.setMaxConcurrent(maxConcurrent - 1) }, enabled = maxConcurrent > 1) {
+                    Icon(Icons.Rounded.Remove, "Fewer")
+                }
+                Text("$maxConcurrent", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onBackground)
+                IconButton(onClick = { viewModel.setMaxConcurrent(maxConcurrent + 1) }, enabled = maxConcurrent < 5) {
+                    Icon(Icons.Rounded.Add, "More")
+                }
+            }
+
+            val maxQuality by viewModel.maxQuality.collectAsStateWithLifecycle()
+            SettingToggle(
+                title = "Maximum quality",
+                subtitle = "Prefer newer video formats. Some players and TVs can't read them.",
+                checked = maxQuality,
+                onCheckedChange = viewModel::setMaxQuality,
             )
 
             Spacer(Modifier.height(24.dp))
@@ -256,11 +281,23 @@ fun SettingsScreen(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Text(
-                text = "Powered by yt-dlp (auto-updates every 12h)",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-            )
+            val engineVersion by viewModel.engineVersion.collectAsStateWithLifecycle()
+            val engineUpdate by viewModel.engineUpdate.collectAsStateWithLifecycle()
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        "Download engine: ${engineVersion ?: "not ready"}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        engineUpdate ?: "yt-dlp, kept up to date automatically",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                TextButton(onClick = viewModel::updateEngine) { Text("Update now") }
+            }
 
             Spacer(Modifier.height(32.dp))
         }

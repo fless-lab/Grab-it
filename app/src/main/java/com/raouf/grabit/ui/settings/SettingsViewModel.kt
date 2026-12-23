@@ -4,6 +4,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.raouf.grabit.data.DownloadRepository
 import com.raouf.grabit.data.prefs.UserPreferences
+import com.raouf.grabit.engine.EngineGate
+import com.raouf.grabit.engine.UpdateOutcome
+import com.raouf.grabit.engine.host.DownloadScheduler
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -16,6 +19,8 @@ import javax.inject.Inject
 class SettingsViewModel @Inject constructor(
     private val prefs: UserPreferences,
     private val repository: DownloadRepository,
+    private val gate: EngineGate,
+    private val scheduler: DownloadScheduler,
 ) : ViewModel() {
 
     private val _totalDownloads = MutableStateFlow(0)
@@ -65,5 +70,40 @@ class SettingsViewModel @Inject constructor(
     fun setAppLock(v: Boolean) { viewModelScope.launch { prefs.setAppLock(v) } }
     fun setHideFromGallery(v: Boolean) { viewModelScope.launch { prefs.setHideFromGallery(v) } }
     fun setAutoUpdate(v: Boolean) { viewModelScope.launch { prefs.setAutoUpdate(v) } }
-    fun setWifiOnly(v: Boolean) { viewModelScope.launch { prefs.setWifiOnly(v) } }
+    fun setWifiOnly(v: Boolean) {
+        viewModelScope.launch {
+            prefs.setWifiOnly(v)
+            scheduler.onNetworkSettingChanged()
+        }
+    }
+
+    val maxConcurrent = prefs.maxConcurrent
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 3)
+    val maxQuality = prefs.maxQuality
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+
+    fun setMaxConcurrent(count: Int) { viewModelScope.launch { prefs.setMaxConcurrent(count) } }
+    fun setMaxQuality(v: Boolean) { viewModelScope.launch { prefs.setMaxQuality(v) } }
+
+    val engineVersion = gate.version
+
+    private val _engineUpdate = MutableStateFlow<String?>(null)
+    /** What the update button is doing or did; null before it is used. */
+    val engineUpdate = _engineUpdate.asStateFlow()
+
+    fun updateEngine() {
+        if (_engineUpdate.value == UPDATING) return
+        viewModelScope.launch {
+            _engineUpdate.value = UPDATING
+            _engineUpdate.value = when (gate.update(force = true)) {
+                UpdateOutcome.UPDATED -> "Updated"
+                UpdateOutcome.ALREADY_UP_TO_DATE, UpdateOutcome.SKIPPED_RECENT -> "Already up to date"
+                UpdateOutcome.FAILED -> "Update failed. Check your connection, then retry."
+            }
+        }
+    }
+
+    private companion object {
+        const val UPDATING = "Updating, once current downloads finish…"
+    }
 }

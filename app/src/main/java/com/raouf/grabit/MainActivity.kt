@@ -24,7 +24,11 @@ import androidx.compose.ui.Modifier
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.compose.rememberNavController
+import com.raouf.grabit.data.DownloadRepository
 import com.raouf.grabit.data.prefs.UserPreferences
+import com.raouf.grabit.domain.model.isPlaylistUrl
+import com.raouf.grabit.engine.host.DownloadScheduler
+import com.raouf.grabit.engine.host.EngineNotifications
 import com.raouf.grabit.data.security.BiometricHelper
 import com.raouf.grabit.data.updater.AppUpdate
 import com.raouf.grabit.data.updater.AppUpdateChecker
@@ -49,6 +53,9 @@ class MainActivity : FragmentActivity() {
 
     @Inject lateinit var prefs: UserPreferences
     @Inject lateinit var updateChecker: AppUpdateChecker
+    @Inject lateinit var repository: DownloadRepository
+    @Inject lateinit var scheduler: DownloadScheduler
+    @Inject lateinit var notifications: EngineNotifications
 
     private var sharedUrl by mutableStateOf<String?>(null)
     private var clipboardUrl by mutableStateOf<String?>(null)
@@ -96,7 +103,8 @@ class MainActivity : FragmentActivity() {
         }
 
         // Update check
-        lifecycleScope.launch(Dispatchers.IO) {
+        // Development builds are not the published app: never offer to replace them
+        if (!BuildConfig.DEBUG) lifecycleScope.launch(Dispatchers.IO) {
             try {
                 // 1. Check for new version from server
                 val latestUpdate = updateChecker.check()
@@ -202,8 +210,8 @@ class MainActivity : FragmentActivity() {
             }
         }
 
-        // Handle share intent
-        handleIntent(intent)
+        // A rotation recreates the activity with the same intent: handle it only once
+        if (savedInstanceState == null) handleIntent(intent)
 
         setContent {
             GrabitTheme(darkTheme = isDarkTheme) {
@@ -298,6 +306,12 @@ class MainActivity : FragmentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        notifications.onAppOpened()
+        lifecycleScope.launch { scheduler.kick() }
+    }
+
     override fun onDestroy() {
         super.onDestroy()
         downloadReceiver?.let {
@@ -332,14 +346,16 @@ class MainActivity : FragmentActivity() {
             Intent.ACTION_VIEW -> {
                 val deepUrl = intent.data?.toString()
                 if (!deepUrl.isNullOrBlank()) {
-                    val quickMode = runBlocking { prefs.quickMode.first() }
-                    if (quickMode) {
-                        Toast.makeText(this, "Downloading...", Toast.LENGTH_SHORT).show()
-                        com.raouf.grabit.service.DownloadService.quickDownload(this, deepUrl)
-                        return
+                    lifecycleScope.launch {
+                        if (prefs.quickMode.first() && !isPlaylistUrl(deepUrl)) {
+                            repository.enqueueLink(deepUrl)
+                            Toast.makeText(this@MainActivity, "Added to your downloads", Toast.LENGTH_SHORT).show()
+                        } else {
+                            sharedUrl = deepUrl
+                        }
                     }
                 }
-                deepUrl
+                null
             }
             else -> null
         }

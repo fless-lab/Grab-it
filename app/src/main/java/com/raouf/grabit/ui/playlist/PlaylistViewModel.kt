@@ -1,17 +1,17 @@
 package com.raouf.grabit.ui.playlist
 
-import android.content.Context
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.raouf.grabit.data.DownloadRepository
 import com.raouf.grabit.data.downloader.VideoExtractor
-import com.raouf.grabit.domain.model.PlaylistEntry
 import com.raouf.grabit.domain.model.PlaylistInfo
 import com.raouf.grabit.domain.model.VideoSource
-import com.raouf.grabit.service.DownloadService
+import com.raouf.grabit.engine.Formats
+import com.raouf.grabit.engine.errorMessage
+import com.raouf.grabit.engine.model.NewDownload
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -30,7 +30,6 @@ class PlaylistViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val extractor: VideoExtractor,
     private val repository: DownloadRepository,
-    @ApplicationContext private val appContext: Context,
 ) : ViewModel() {
 
     private val url: String = run {
@@ -55,10 +54,12 @@ class PlaylistViewModel @Inject constructor(
                     info = info,
                     selectedIds = info.entries.indices.toSet(), // all selected by default
                 )
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _state.value = PlaylistState(
                     isLoading = false,
-                    error = e.message ?: "Failed to extract playlist",
+                    error = errorMessage(e),
                 )
             }
         }
@@ -87,29 +88,15 @@ class PlaylistViewModel @Inject constructor(
         val source = VideoSource.fromUrl(url)
 
         viewModelScope.launch {
-            for (index in selected.sorted()) {
+            val requests = selected.sorted().map { index ->
                 val entry = info.entries[index]
-                val id = repository.createDownload(
-                    url = entry.url,
-                    title = entry.title,
-                    thumbnail = entry.thumbnail,
-                    source = source,
-                    isAudioOnly = false,
-                    quality = "Best",
-                    formatId = "bestvideo+bestaudio/best",
-                    playlistId = url,
-                    playlistTitle = info.title,
-                )
-                DownloadService.startDownload(
-                    context = appContext,
-                    id = id,
-                    url = entry.url,
-                    title = entry.title,
-                    source = source,
-                    formatId = "bestvideo+bestaudio/best",
-                    isAudioOnly = false,
+                NewDownload(
+                    url = entry.url, title = entry.title, thumbnail = entry.thumbnail, source = source,
+                    formatId = Formats.COMPAT_DEFAULT, quality = "Best", isAudioOnly = false,
+                    playlistId = url, playlistTitle = info.title,
                 )
             }
+            repository.enqueue(*requests.toTypedArray())
             _state.value = _state.value.copy(downloadStarted = true)
         }
     }
