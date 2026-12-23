@@ -95,6 +95,16 @@ class MediaBackendTest {
     }
 
     @Test
+    fun halfConvertedAudioIsNeverTakenForTheResult() = runTest {
+        val source = tmp.newFile("5.140.m4a")
+        val half = tmp.newFile("5.140.mp3")
+        runner.lines = listOf("GRABIT_FILE|${half.path}")
+        val result = runCatching { backend.download(item.copy(isAudioOnly = true), Prepared(), tmp.root) {} }
+        assertTrue(result.exceptionOrNull() is IOException)
+        assertTrue(source.exists())
+    }
+
+    @Test
     fun missingOutputFileIsAnError() = runTest {
         runner.lines = listOf("GRABIT_FILE|${File(tmp.root, "nope.mp4").path}")
         val error = runCatching { backend.download(item, Prepared(), tmp.root) {} }.exceptionOrNull()

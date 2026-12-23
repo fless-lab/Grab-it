@@ -319,9 +319,11 @@ class DownloadEngine @Inject constructor(
         try {
             return coroutineScope {
                 val checkpoints = launch {
+                    var seconds = 0
                     while (true) {
-                        delay(CHECKPOINT_INTERVAL_MS)
-                        guard.checkpoint(dir, live = true)
+                        delay(1_000)
+                        guard.track(dir)
+                        if (++seconds % CHECKPOINT_SECONDS == 0) guard.checkpoint(dir, live = true)
                     }
                 }
                 launch {
@@ -504,7 +506,7 @@ class DownloadEngine @Inject constructor(
         private const val RESULT_MARKER = ".result"
         private const val ATTEMPT_MARKER = ".attempt"
         private const val UI_INTERVAL_MS = 250L
-        private const val CHECKPOINT_INTERVAL_MS = 10_000L
+        private const val CHECKPOINT_SECONDS = 10
         private const val TAG = "DownloadEngine"
         private const val RELEASE_INTERVAL_MS = 30_000L
         private const val MAX_RETRY_DELAY_MS = 300_000L

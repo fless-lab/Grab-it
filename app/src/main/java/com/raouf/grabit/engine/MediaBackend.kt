@@ -59,6 +59,7 @@ class MediaBackend @Inject constructor(
                 userAgent = item.userAgent, compatSort = !settings.maxQuality(), jsRuntimeArg = jsRuntime.arg(),
             ),
         )
+        if (item.isAudioOnly) discardInterruptedConversion(workDir)
         val tracker = ProgressTracker(prepared.streams, item.downloadedBytes)
         var finalPath: String? = null
 
@@ -81,6 +82,11 @@ class MediaBackend @Inject constructor(
         }
         return finalPath?.let(::File)?.takeIf { it.isFile }
             ?: throw IOException("yt-dlp finished without producing a file")
+    }
+
+    /** ffmpeg writes the MP3 under its final name: yt-dlp would take a half converted one for the finished file. */
+    private suspend fun discardInterruptedConversion(workDir: File) = withContext(Dispatchers.IO) {
+        workDir.listFiles().orEmpty().filter { it.extension == "mp3" }.forEach { it.delete() }
     }
 
     private suspend fun stoppingHelpers(workDir: File, block: suspend () -> Unit) {

@@ -92,7 +92,7 @@ class PartialGuardTest {
     fun stoppedFragmentedStreamGoesBackToItsLastMatchingRecord() = runTest {
         file("5.mp4.part").writeBytes(good)
         file("5.mp4.ytdl").writeText("3")
-        guard.checkpoint(tmp.root, live = true)
+        guard.track(tmp.root)
         // Killed after the fragment was added but before its position was saved.
         file("5.mp4.part").appendBytes(ByteArray(500))
         guard.checkpoint(tmp.root, live = false)
@@ -110,5 +110,20 @@ class PartialGuardTest {
         file("5.mp4.part").appendBytes(ByteArray(500))
         guard.checkpoint(tmp.root, live = true)
         assertEquals(before, file(".synced").readText())
+    }
+
+    @Test
+    fun notesFromBeforeTheRestartAreNotUsedAfterIt() = runTest {
+        file("5.mp4.part").writeBytes(good)
+        file("5.mp4.ytdl").writeText("3")
+        guard.checkpoint(tmp.root, live = true)
+        file("5.mp4.part").appendBytes(good)
+        file("5.mp4.ytdl").writeText("4")
+        guard.track(tmp.root)
+        boot = "2"
+        guard.restore(tmp.root)
+        guard.restore(tmp.root) // the app is killed right after starting again
+        assertArrayEquals(good, file("5.mp4.part").readBytes())
+        assertEquals("3", file("5.mp4.ytdl").readText())
     }
 }
