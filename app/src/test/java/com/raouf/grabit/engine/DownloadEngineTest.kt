@@ -108,6 +108,7 @@ class DownloadEngineTest {
     private val logs = DownloadLogStore(ctx)
     private val settings = FakeSettings()
     private val net = FakeConnectivity()
+    private val finished = mutableListOf<String>()
     private var free = Long.MAX_VALUE / 4
 
     @After
@@ -115,7 +116,7 @@ class DownloadEngineTest {
 
     private fun TestScope.engine() = DownloadEngine(
         dao, listOf(backend), finalizer, logs, settings, net,
-        Clock { testScheduler.currentTime }, FreeSpace { free }, ctx,
+        Clock { testScheduler.currentTime }, FreeSpace { free }, { finished += it.status }, ctx,
     )
 
     private fun request(n: Int = 1) =
@@ -137,6 +138,7 @@ class DownloadEngineTest {
         assertEquals("/final/$id", row(id).filePath)
         assertFalse(backend.dirs.single().exists())
         assertTrue(engine.progress.value.isEmpty())
+        assertEquals(listOf("COMPLETED"), finished)
     }
 
     @Test
@@ -255,6 +257,7 @@ class DownloadEngineTest {
         assertEquals(3, backend.runs.size)
         assertEquals("FAILED", row(id).status)
         assertEquals("UNKNOWN", row(id).errorKind)
+        assertEquals(listOf("FAILED"), finished)
         assertTrue("something weird" in logs.read(id))
     }
 
@@ -382,6 +385,26 @@ class DownloadEngineTest {
         engine.drain()
         // One write for the known size, one when the download ends.
         assertTrue("${dao.byteWrites}", dao.byteWrites <= 3)
+        assertEquals("COMPLETED", row(id).status)
+    }
+
+    @Test
+    fun leavingWifiInWifiOnlyModeStopsUsingMobileData() = runTest {
+        settings.wifi = true
+        backend.body = { _, _, _ -> if (backend.runs.size == 1) awaitCancellation() }
+        val engine = engine()
+        val id = engine.enqueue(request())
+        val drain = async { engine.drain() }
+        runCurrent()
+        net.unmetered = false
+        engine.onConnectivityChanged()
+        assertEquals(DrainResult.WAITING_CONSTRAINT, drain.await())
+        assertEquals("WIFI", row(id).waitReason)
+
+        net.unmetered = true
+        engine.onConnectivityChanged()
+        assertEquals("QUEUED", row(id).status)
+        engine.drain()
         assertEquals("COMPLETED", row(id).status)
     }
 }

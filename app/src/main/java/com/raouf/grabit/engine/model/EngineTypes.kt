@@ -1,6 +1,8 @@
 package com.raouf.grabit.engine.model
 
+import com.raouf.grabit.data.db.DownloadEntity
 import com.raouf.grabit.domain.model.VideoSource
+import kotlinx.coroutines.flow.Flow
 
 enum class WaitReason { NETWORK, WIFI, STORAGE }
 
@@ -51,7 +53,12 @@ fun interface JsRuntimeProvider { fun arg(): String? }
 interface ConnectivityChecker {
     fun isOnline(): Boolean
     fun isUnmetered(): Boolean
+    /** Emits when the network appears, disappears or switches between metered and unmetered. */
+    val changes: Flow<Unit>
 }
+
+/** Told once per download that ends, successfully or not. */
+fun interface DownloadOutcomes { suspend fun onFinished(item: DownloadEntity) }
 
 interface EngineSettings {
     suspend fun maxConcurrent(): Int

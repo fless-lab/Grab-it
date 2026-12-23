@@ -2,6 +2,7 @@ package com.raouf.grabit.engine
 
 import com.raouf.grabit.engine.model.ConnectivityChecker
 import com.raouf.grabit.engine.model.EngineSettings
+import kotlinx.coroutines.flow.MutableSharedFlow
 
 class FakeSettings(
     var max: Int = 3,
@@ -20,6 +21,7 @@ class FakeSettings(
 class FakeConnectivity(var online: Boolean = true, var unmetered: Boolean = true) : ConnectivityChecker {
     override fun isOnline() = online
     override fun isUnmetered() = unmetered
+    override val changes = MutableSharedFlow<Unit>()
 }
 
 class FakeUpdater(

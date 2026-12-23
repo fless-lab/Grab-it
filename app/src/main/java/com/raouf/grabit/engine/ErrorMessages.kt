@@ -1,0 +1,17 @@
+package com.raouf.grabit.engine
+
+import com.raouf.grabit.engine.model.ErrorKind
+
+/** What went wrong and what to do next, in words for the user. */
+fun errorMessage(kind: String?): String = when (ErrorKind.entries.firstOrNull { it.name == kind }) {
+    ErrorKind.NETWORK -> "The connection keeps dropping. Retry on a better network."
+    ErrorKind.EXPIRED -> "The site refused the download. Retry in a few minutes."
+    ErrorKind.BOT_CHECK -> "The site wants proof you're human. Sign in to it, then retry."
+    ErrorKind.LOGIN_REQUIRED -> "This content needs an account. Sign in to the site, then retry."
+    ErrorKind.GEO -> "This content is blocked in your region."
+    ErrorKind.UNSUPPORTED -> "This link isn't supported."
+    ErrorKind.FORMAT_UNAVAILABLE -> "This quality is no longer available. Pick another one."
+    ErrorKind.STORAGE -> "Couldn't save the file. Check your free space and download folder."
+    ErrorKind.ENGINE -> "The download engine had a problem. Update it in Settings, then retry."
+    ErrorKind.UNKNOWN, null -> "The download failed. Open its log for details."
+}

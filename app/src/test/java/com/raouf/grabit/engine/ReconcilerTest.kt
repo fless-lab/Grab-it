@@ -38,7 +38,7 @@ class ReconcilerTest {
         ): FinalizeResult { finalized = workFile; return FinalizeResult.Ok("/done", workFile.length()) }
     }
     private val engine =
-        DownloadEngine(dao, emptyList(), finalizer, logs, FakeSettings(), FakeConnectivity(), { 0 }, { Long.MAX_VALUE / 4 }, ctx)
+        DownloadEngine(dao, emptyList(), finalizer, logs, FakeSettings(), FakeConnectivity(), { 0 }, { Long.MAX_VALUE / 4 }, {}, ctx)
     private val reconciler = Reconciler(dao, engine, access, logs, ctx)
 
     @After

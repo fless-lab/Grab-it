@@ -7,6 +7,7 @@ import com.raouf.grabit.domain.model.DownloadStatus
 import com.raouf.grabit.domain.model.VideoSource
 import com.raouf.grabit.engine.model.Clock
 import com.raouf.grabit.engine.model.ConnectivityChecker
+import com.raouf.grabit.engine.model.DownloadOutcomes
 import com.raouf.grabit.engine.model.DrainResult
 import com.raouf.grabit.engine.model.EngineSettings
 import com.raouf.grabit.engine.model.ErrorKind
@@ -71,6 +72,7 @@ class DownloadEngine @Inject constructor(
     private val connectivity: ConnectivityChecker,
     private val clock: Clock,
     private val freeSpace: FreeSpace,
+    private val outcomes: DownloadOutcomes,
     @ApplicationContext private val ctx: Context,
 ) {
     private val stateLock = Mutex()
@@ -142,6 +144,16 @@ class DownloadEngine @Inject constructor(
         interrupted.size
     }
 
+    /** Starts what the network now allows, and stops using a metered network in Wi-Fi-only mode. */
+    suspend fun onConnectivityChanged() {
+        if (blockingReason() == WaitReason.WIFI) {
+            // Cancelled downloads go back to the queue, where they are turned into WAITING(WIFI).
+            stateLock.withLock { running.values.forEach { it.cancel() } }
+        } else {
+            releaseSatisfiedWaits()
+        }
+    }
+
     /** Runs downloads until nothing is left to do now. */
     suspend fun drain(): DrainResult = drainLock.withLock {
         stopRequested = false
@@ -206,10 +218,11 @@ class DownloadEngine @Inject constructor(
                     dao.markCompleted(id, result.location, result.size, clock.now())
                 }
                 dir.deleteRecursively()
+                dao.getById(id)?.let { outcomes.onFinished(it) }
             }
             is FinalizeResult.Failed -> {
                 logs.append(id, "ERROR ${result.message}")
-                transition(id, DownloadStatus.FAILED, errorKind = result.kind, message = result.message)
+                fail(id, result.kind, result.message)
             }
         }
     }
@@ -317,7 +330,13 @@ class DownloadEngine @Inject constructor(
                 transition(id, DownloadStatus.QUEUED)
             }
             is RetryDecision.WaitFor -> transition(id, DownloadStatus.WAITING, wait = decision.reason)
-            RetryDecision.Fail -> transition(id, DownloadStatus.FAILED, errorKind = kind, message = error.message)
+            RetryDecision.Fail -> fail(id, kind, error.message)
+        }
+    }
+
+    private suspend fun fail(id: Long, kind: ErrorKind, message: String?) {
+        if (transition(id, DownloadStatus.FAILED, errorKind = kind, message = message)) {
+            dao.getById(id)?.let { outcomes.onFinished(it) }
         }
     }
 
