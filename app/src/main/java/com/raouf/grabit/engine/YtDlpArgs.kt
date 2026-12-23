@@ -4,7 +4,8 @@ import java.io.File
 
 object Formats {
     const val COMPAT_DEFAULT = "bv*+ba/b"
-    const val COMPAT_SORT = "vcodec:h264,res,acodec:m4a"
+    /** Stereo first: some players and sharing apps mishandle surround sound. */
+    const val COMPAT_SORT = "vcodec:h264,res,channels:2,acodec:m4a"
     const val AUDIO = "ba/b"
 }
 

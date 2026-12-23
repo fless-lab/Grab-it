@@ -21,7 +21,7 @@ class YtDlpArgsTest {
     fun videoDefaultHasCompatSort() {
         val args = YtDlpArgs.download(base)
         assertEquals("bv*+ba/b", args.valueOf("-f"))
-        assertEquals("vcodec:h264,res,acodec:m4a", args.valueOf("-S"))
+        assertEquals("vcodec:h264,res,channels:2,acodec:m4a", args.valueOf("-S"))
         assertEquals("mp4", args.valueOf("--merge-output-format"))
     }
 

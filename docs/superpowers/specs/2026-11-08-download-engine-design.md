@@ -348,6 +348,17 @@ Internet : même réseau local, sinon Wi-Fi Direct. Appairage par QR code, accor
 chiffré, reprise après coupure, vérification d'intégrité. Contenu : fichiers, file de liens, playlists ; jamais les
 cookies ni les identifiants. Débits mesurés sur appareils réels avant toute annonce.
 
+**Lecteur (demandé le 2026-12-23).** Remplace les commandes par défaut : gestes (avance rapide, luminosité, volume),
+vitesse, sous-titres, piste audio, verrouillage, rotation, remplissage, reprise là où on s'était arrêté, priorité audio
+face aux autres apps. Ensuite : écoute en arrière-plan avec notification, file de lecture, minuterie de sommeil.
+
+**Couverture des sites (demandé le 2026-12-23).** Viser presque tout : réseaux sociaux, LinkedIn, sites vidéo et audio,
+posts à plusieurs médias, images. Un tableau de sites essayés pour de vrai avec le résultat ; ce qui échoue l'annonce
+clairement. Le contenu privé passe par la connexion du compte de l'utilisateur dans le navigateur intégré.
+
+**Recherche et réglages (demandé le 2026-12-23).** Recherche de vidéos depuis l'app en plus de la recherche dans les
+téléchargements ; réglages regroupés et complétés (qualité, son, dossier, réseau, file, lecteur, moteur, stockage).
+
 **Exclus :** contournement de DRM, sources ou catalogues pirates intégrés.
 
 **Ordre :** socle → fichiers directs → torrents → partage entre appareils → navigateur et bloqueur → VPN →

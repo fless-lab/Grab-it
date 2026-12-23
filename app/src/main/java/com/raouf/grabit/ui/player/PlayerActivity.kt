@@ -14,6 +14,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.graphics.drawable.Icon
 import android.net.Uri
@@ -55,6 +56,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -67,7 +69,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
@@ -94,6 +101,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.File
 import javax.inject.Inject
@@ -141,10 +149,14 @@ class PlayerActivity : ComponentActivity() {
     @Inject lateinit var extractor: VideoExtractor
     @Inject lateinit var files: FileAccess
     @Inject lateinit var repository: DownloadRepository
+    @Inject lateinit var positions: PlaybackPositions
 
     private var exoPlayer: ExoPlayer? = null
     private var mediaSession: MediaSession? = null
     private var isInPip by mutableStateOf(false)
+    private var isPlaying by mutableStateOf(false)
+    private var filled by mutableStateOf(false)
+    private var source = ""
     private var playbackError by mutableStateOf<String?>(null)
     private var isLoading by mutableStateOf(false)
     private var videoAspectRatio = Rational(16, 9)
@@ -201,8 +213,23 @@ class PlayerActivity : ComponentActivity() {
         ContextCompat.registerReceiver(this, pipReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
 
         // Create player (no error listener here, added per-mode below)
-        val player = ExoPlayer.Builder(this, DefaultRenderersFactory(this).setEnableDecoderFallback(true)).build().apply {
+        val player = ExoPlayer.Builder(this, DefaultRenderersFactory(this).setEnableDecoderFallback(true))
+            // Other apps' sound stops while this plays, and this stops for a call or when headphones are pulled out
+            .setAudioAttributes(
+                AudioAttributes.Builder().setUsage(C.USAGE_MEDIA)
+                    .setContentType(if (isAudioOnly) C.AUDIO_CONTENT_TYPE_MUSIC else C.AUDIO_CONTENT_TYPE_MOVIE).build(),
+                true,
+            )
+            .setHandleAudioBecomingNoisy(true)
+            .setWakeMode(if (streaming) C.WAKE_MODE_NETWORK else C.WAKE_MODE_LOCAL)
+            .build().apply {
             addListener(object : Player.Listener {
+                override fun onIsPlayingChanged(playing: Boolean) {
+                    this@PlayerActivity.isPlaying = playing
+                    if (!playing) savePosition()
+                    if (!isAudioOnly) updatePipParams()
+                }
+
                 override fun onVideoSizeChanged(videoSize: VideoSize) {
                     if (videoSize.width > 0 && videoSize.height > 0) {
                         videoAspectRatio = Rational(videoSize.width, videoSize.height)
@@ -214,6 +241,14 @@ class PlayerActivity : ComponentActivity() {
             })
         }
         exoPlayer = player
+        source = if (streaming || filePath.isEmpty()) videoUrl.orEmpty() else filePath
+        val startAt = positions.get(source)
+        lifecycleScope.launch {
+            while (true) {
+                delay(5_000)
+                if (player.isPlaying) savePosition()
+            }
+        }
 
         // MediaSession: enables system media notification (play/pause/seek in notification bar)
         mediaSession = MediaSession.Builder(this, player).setId(UUID.randomUUID().toString()).build()
@@ -236,7 +271,8 @@ class PlayerActivity : ComponentActivity() {
                         .apply { if (thumbnail != null) setArtworkUri(Uri.parse(thumbnail)) }
                         .build()
                     player.setMediaItem(
-                        MediaItem.Builder().setUri(Uri.parse(streamUrl)).setMediaMetadata(metadata).build()
+                        MediaItem.Builder().setUri(Uri.parse(streamUrl)).setMediaMetadata(metadata).build(),
+                        startAt,
                     )
                     player.prepare()
                     player.playWhenReady = true
@@ -264,7 +300,8 @@ class PlayerActivity : ComponentActivity() {
                 .apply { if (thumbnail != null) setArtworkUri(Uri.parse(thumbnail)) }
                 .build()
             player.setMediaItem(
-                MediaItem.Builder().setUri(uri).setMediaMetadata(metadata).build()
+                MediaItem.Builder().setUri(uri).setMediaMetadata(metadata).build(),
+                startAt,
             )
             player.prepare()
             player.playWhenReady = true
@@ -283,14 +320,16 @@ class PlayerActivity : ComponentActivity() {
 
         setContent {
             GrabitTheme(darkTheme = true) {
+                val fullscreen = !isAudioOnly && !isLoading && playbackError == null
+                LaunchedEffect(fullscreen) { if (!fullscreen) showSystemBars(true) }
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
                         .background(Color.Black)
-                        .then(if (!isInPip) Modifier.statusBarsPadding() else Modifier),
+                        .then(if (fullscreen || isInPip) Modifier else Modifier.statusBarsPadding()),
                 ) {
                     // TopAppBar: hidden in PiP
-                    if (!isInPip) {
+                    if (!isInPip && !fullscreen) {
                         TopAppBar(
                             title = {
                                 Text(
@@ -428,23 +467,7 @@ class PlayerActivity : ComponentActivity() {
                                         modifier = Modifier.padding(horizontal = 32.dp),
                                     )
                                     Spacer(Modifier.weight(1f))
-                                    // ExoPlayer controls: seek bar, play/pause, time
-                                    AndroidView(
-                                        factory = { ctx ->
-                                            PlayerView(ctx).apply {
-                                                this.player = player
-                                                useController = true
-                                                setShowBuffering(PlayerView.SHOW_BUFFERING_ALWAYS)
-                                                setBackgroundColor(Color.Transparent.toArgb())
-                                                setShutterBackgroundColor(Color.Transparent.toArgb())
-                                                controllerShowTimeoutMs = 0
-                                                controllerHideOnTouch = false
-                                            }
-                                        },
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(140.dp),
-                                    )
+                                    AudioControls(player)
                                     Spacer(Modifier.height(32.dp))
                                 }
                             }
@@ -453,24 +476,58 @@ class PlayerActivity : ComponentActivity() {
                                     factory = { ctx ->
                                         PlayerView(ctx).apply {
                                             this.player = player
-                                            useController = !isInPip
-                                            setShowBuffering(PlayerView.SHOW_BUFFERING_ALWAYS)
+                                            useController = false
+                                            setShowBuffering(PlayerView.SHOW_BUFFERING_NEVER)
                                             resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
                                             setBackgroundColor(Color.Black.toArgb())
                                             setShutterBackgroundColor(Color.Black.toArgb())
                                         }
                                     },
                                     update = { view ->
-                                        view.useController = !isInPip
+                                        view.keepScreenOn = isPlaying
+                                        view.resizeMode = if (filled && !isInPip) AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                                        else AspectRatioFrameLayout.RESIZE_MODE_FIT
                                     },
                                     modifier = Modifier.fillMaxSize(),
                                 )
+                                if (!isInPip) {
+                                    VideoControls(
+                                        activity = this@PlayerActivity, player = player, title = title, filled = filled,
+                                        onBack = { finish() }, onPip = { enterPip() }, onToggleFill = { filled = !filled },
+                                        onRotate = { rotate() }, onVisibility = { showSystemBars(it) },
+                                    )
+                                }
                             }
                         }
                     }
                 }
             }
         }
+    }
+
+    private fun savePosition() {
+        exoPlayer?.let { positions.save(source, it.currentPosition, it.duration) }
+    }
+
+    private fun showSystemBars(show: Boolean) {
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            if (show) show(WindowInsetsCompat.Type.systemBars()) else hide(WindowInsetsCompat.Type.systemBars())
+        }
+    }
+
+    private fun rotate() {
+        val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        requestedOrientation = if (landscape) ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+        else ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+    }
+
+    /** Another video was opened while this one was in front. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        savePosition()
+        setIntent(intent)
+        recreate()
     }
 
     private fun buildFileUri(filePath: String): Uri {
@@ -563,6 +620,7 @@ class PlayerActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
+        savePosition()
         if (isInPip) {
             exoPlayer?.pause()
         }
