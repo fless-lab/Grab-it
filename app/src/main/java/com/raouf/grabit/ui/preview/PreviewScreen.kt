@@ -1,5 +1,7 @@
 package com.raouf.grabit.ui.preview
 
+import com.raouf.grabit.domain.model.siteNameOf
+import com.raouf.grabit.domain.model.VideoSource
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -207,7 +209,7 @@ fun PreviewScreen(
                     // Meta line
                     Spacer(Modifier.height(4.dp))
                     val meta = buildString {
-                        append(info.source.displayName)
+                        append(if (info.source == VideoSource.OTHER) siteNameOf(info.url) else info.source.displayName)
                         if (info.uploader != null) append(", ${info.uploader}")
                         if (info.duration != null) {
                             val m = info.duration / 60

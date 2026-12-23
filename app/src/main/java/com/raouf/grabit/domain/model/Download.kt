@@ -32,4 +32,14 @@ data class Download(
     val fileMissing: Boolean = false,
     /** The page a direct media address was found on; some sites refuse the address without it. */
     val referer: String? = null,
-)
+) {
+    /** The site's own picture, or the file itself once it is here: a frame is then taken from it. */
+    val picture: String? get() = thumbnail ?: filePath?.takeIf { !isAudioOnly && !fileMissing && status == DownloadStatus.COMPLETED }
+
+    val siteName: String get() = if (source != VideoSource.OTHER) source.displayName else siteNameOf(url)
+}
+
+/** "https://www.arte.tv/fr/x" is "arte.tv". */
+fun siteNameOf(url: String): String =
+    url.substringAfter("://", "").substringBefore('/').substringBefore('?').substringAfterLast('@').substringBefore(':')
+        .removePrefix("www.").removePrefix("m.").ifBlank { "Other site" }

@@ -1,5 +1,8 @@
 package com.raouf.grabit
 
+import coil.decode.VideoFrameDecoder
+import coil.ImageLoaderFactory
+import coil.ImageLoader
 import com.raouf.grabit.ui.lock.AppLock
 import android.app.Application
 import com.raouf.grabit.data.updater.YtDlpUpdateWorker
@@ -13,13 +16,16 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @HiltAndroidApp
-class GrabitApp : Application() {
+class GrabitApp : Application(), ImageLoaderFactory {
 
     @Inject lateinit var appLock: AppLock
     @Inject lateinit var gate: EngineGate
     @Inject lateinit var reconciler: Reconciler
 
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    /** Videos without a picture of their own show one of their frames. */
+    override fun newImageLoader() = ImageLoader.Builder(this).components { add(VideoFrameDecoder.Factory()) }.crossfade(150).build()
 
     override fun onCreate() {
         super.onCreate()

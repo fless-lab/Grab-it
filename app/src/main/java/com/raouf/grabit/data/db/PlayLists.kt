@@ -22,7 +22,7 @@ data class PlayListSummary(val id: Long, val name: String, val count: Int, val t
 interface PlayListDao {
 
     @Query(
-        "SELECT l.id, l.name, COUNT(d.id) AS count, MAX(d.thumbnail) AS thumbnail FROM play_lists l " +
+        "SELECT l.id, l.name, COUNT(d.id) AS count, MAX(COALESCE(d.thumbnail, CASE WHEN d.isAudioOnly = 0 AND d.fileMissing = 0 THEN d.filePath END)) AS thumbnail FROM play_lists l " +
             "LEFT JOIN play_list_items i ON i.listId = l.id " +
             "LEFT JOIN downloads d ON d.id = i.downloadId AND d.isHidden = 0 GROUP BY l.id ORDER BY l.createdAt DESC, l.id DESC",
     )

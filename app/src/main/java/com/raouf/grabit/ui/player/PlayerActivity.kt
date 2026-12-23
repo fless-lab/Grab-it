@@ -1,5 +1,15 @@
 package com.raouf.grabit.ui.player
 
+import java.io.InputStream
+import java.io.ByteArrayOutputStream
+import androidx.media3.ui.SubtitleView
+import androidx.media3.common.Tracks
+import androidx.media3.common.TrackSelectionOverride
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.activity.result.contract.ActivityResultContracts
+import android.view.SurfaceView
+import android.provider.OpenableColumns
 import java.util.UUID
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.flow.first
@@ -119,6 +129,7 @@ class PlayerActivity : ComponentActivity() {
         private const val ACTION_PIP_FORWARD = "com.raouf.grabit.PIP_FORWARD"
         private const val ACTION_PIP_REWIND = "com.raouf.grabit.PIP_REWIND"
         private const val SKIP_MS = 10_000L
+        private const val MAX_SUBTITLE_BYTES = 5_000_000
 
         private const val ACTION_SHOW = "com.raouf.grabit.SHOW_PLAYER"
 
@@ -168,6 +179,15 @@ class PlayerActivity : ComponentActivity() {
     @Inject lateinit var choices: PlayerChoices
 
     private lateinit var boost: SoundBoost
+    private lateinit var equalizer: SoundEqualizer
+    private var loopStart by mutableStateOf<Long?>(null)
+    private var loopEnd by mutableStateOf<Long?>(null)
+    private var added by mutableStateOf<AddedSubtitles?>(null)
+    private var subtitleSize by mutableFloatStateOf(1f)
+    private var subtitleDelay by mutableLongStateOf(0L)
+    private var subtitleJob: Job? = null
+    private var playerView: PlayerView? = null
+    private val pickSubtitles = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(::openSubtitles) }
     private var queue by mutableStateOf<List<QueueItem>>(emptyList())
     private var queueIndex by mutableIntStateOf(0)
     private var title by mutableStateOf("")
@@ -271,7 +291,14 @@ class PlayerActivity : ComponentActivity() {
                     else positions.save(left, old.positionMs, knownDuration)
                 }
 
-                override fun onMediaItemTransition(item: MediaItem?, reason: Int) = showItem(item, reason)
+                override fun onMediaItemTransition(item: MediaItem?, reason: Int) {
+                    // A passage and a subtitle file belong to one video
+                    if (item?.mediaId != subtitledItem) added = null
+                    if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO || reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK) clearLoop()
+                    showItem(item, reason)
+                }
+
+                override fun onTracksChanged(tracks: Tracks) = selectAddedSubtitles(tracks)
 
                 override fun onVideoSizeChanged(videoSize: VideoSize) {
                     if (videoSize.width > 0 && videoSize.height > 0) {
@@ -285,6 +312,16 @@ class PlayerActivity : ComponentActivity() {
         }
         exoPlayer = player
         boost = SoundBoost(player)
+        equalizer = SoundEqualizer(player, choices)
+        subtitleSize = choices.subtitleSize
+        lifecycleScope.launch {
+            while (true) {
+                delay(100)
+                val from = loopStart ?: continue
+                val to = loopEnd ?: continue
+                if (player.isPlaying && player.currentPosition >= to) player.seekTo(from)
+            }
+        }
         choices.applyTo(player)
         source = if (streaming || filePath.isEmpty()) videoUrl.orEmpty() else filePath
         val startAt = positions.get(source)
@@ -530,6 +567,7 @@ class PlayerActivity : ComponentActivity() {
                                     factory = { ctx ->
                                         PlayerView(ctx).apply {
                                             this.player = player
+                                            playerView = this
                                             useController = false
                                             setShowBuffering(PlayerView.SHOW_BUFFERING_NEVER)
                                             resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
@@ -539,6 +577,7 @@ class PlayerActivity : ComponentActivity() {
                                     },
                                     update = { view ->
                                         view.keepScreenOn = isPlaying
+                                        view.subtitleView?.setFractionalTextSize(SubtitleView.DEFAULT_TEXT_SIZE_FRACTION * subtitleSize)
                                         view.resizeMode = if (filled && !isInPip) AspectRatioFrameLayout.RESIZE_MODE_ZOOM
                                         else AspectRatioFrameLayout.RESIZE_MODE_FIT
                                     },
@@ -632,7 +671,101 @@ class PlayerActivity : ComponentActivity() {
         },
         onSleep = ::sleepAfter,
         onBackground = { background = it; choices.background = it },
+        equalizer = equalizer,
+        loopStart = loopStart, loopEnd = loopEnd,
+        onLoopStart = { exoPlayer?.let { loopStart = it.currentPosition; if ((loopEnd ?: Long.MAX_VALUE) <= it.currentPosition) loopEnd = null } },
+        onLoopEnd = { exoPlayer?.let { if (it.currentPosition > (loopStart ?: 0L)) { loopEnd = it.currentPosition; loopStart = loopStart ?: 0L } } },
+        onLoopClear = ::clearLoop,
+        subtitleFile = added?.name, subtitleSize = subtitleSize, subtitleDelay = subtitleDelay,
+        onPickSubtitles = { pickSubtitles.launch(arrayOf("*/*")) },
+        onSubtitleSize = { subtitleSize = it.coerceIn(0.5f, 2.5f); choices.subtitleSize = subtitleSize },
+        onSubtitleDelay = ::moveSubtitles,
+        onCapture = ::savePicture.takeIf { !hidden && !isAudioOnly },
     )
+
+    private fun clearLoop() {
+        loopStart = null
+        loopEnd = null
+    }
+
+    private var subtitledItem: String? = null
+
+    private fun openSubtitles(uri: Uri) = lifecycleScope.launch {
+        val file = withContext(Dispatchers.IO) {
+            try {
+                val name = contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }.orEmpty()
+                val extension = name.substringAfterLast('.', "").lowercase()
+                if (extension !in SUBTITLE_EXTENSIONS) return@withContext null
+                val bytes = contentResolver.openInputStream(uri)?.use { it.readNBytesUpTo(MAX_SUBTITLE_BYTES) } ?: return@withContext null
+                AddedSubtitles(name, decodeSubtitles(bytes), extension)
+            } catch (e: Exception) {
+                Log.w(TAG, "Subtitles could not be read", e)
+                null
+            }
+        }
+        if (file == null) {
+            Toast.makeText(this@PlayerActivity, "This is not a subtitle file that Grab'it can read.", Toast.LENGTH_LONG).show()
+            return@launch
+        }
+        added = file
+        subtitleDelay = 0
+        showAdded(file, 0)
+    }
+
+    private fun moveSubtitles(ms: Long) {
+        val file = added ?: return
+        subtitleDelay = ms.coerceIn(-60_000, 60_000)
+        // Reloading the video for each tap would make it stutter
+        subtitleJob?.cancel()
+        subtitleJob = lifecycleScope.launch {
+            delay(600)
+            showAdded(file, subtitleDelay)
+        }
+    }
+
+    /** The player reads subtitles with the video: the same video goes on, with the file attached. */
+    private suspend fun showAdded(file: AddedSubtitles, delay: Long) {
+        val copy = withContext(Dispatchers.IO) {
+            val folder = File(cacheDir, "subtitles").apply { mkdirs() }
+            folder.listFiles()?.forEach { it.delete() }
+            File(folder, "${System.nanoTime()}.${file.extension}").apply { writeText(shiftSubtitles(file.text, delay)) }
+        }
+        val player = exoPlayer ?: return
+        val item = player.currentMediaItem ?: return
+        val position = player.currentPosition
+        subtitledItem = item.mediaId
+        player.replaceMediaItem(
+            player.currentMediaItemIndex,
+            item.buildUpon().setSubtitleConfigurations(
+                listOf(MediaItem.SubtitleConfiguration.Builder(Uri.fromFile(copy)).setMimeType(file.mimeType).setLabel(file.name).build()),
+            ).build(),
+        )
+        player.seekTo(position)
+        choosing = file.name
+    }
+
+    /** Set while the added file waits to be chosen: once it is, the user's own choices stand. */
+    private var choosing: String? = null
+
+    private fun selectAddedSubtitles(tracks: Tracks) {
+        val name = choosing ?: return
+        val group = tracks.groups.find { it.type == C.TRACK_TYPE_TEXT && it.getTrackFormat(0).label == name } ?: return
+        choosing = null
+        val player = exoPlayer ?: return
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+            .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, 0)).build()
+    }
+
+    private fun savePicture() {
+        val player = exoPlayer ?: return
+        val surface = playerView?.videoSurfaceView as? SurfaceView ?: return
+        val size = player.videoSize
+        val at = formatClock(player.currentPosition)
+        lifecycleScope.launch {
+            val saved = capture(this@PlayerActivity, surface, size.width, size.height, title, at)
+            Toast.makeText(this@PlayerActivity, if (saved) "Saved in Pictures/Grabit" else "The picture could not be saved", Toast.LENGTH_SHORT).show()
+        }
+    }
 
     private fun savePosition() {
         exoPlayer?.let { positions.save(source, it.currentPosition, it.duration) }
@@ -760,6 +893,8 @@ class PlayerActivity : ComponentActivity() {
     override fun onDestroy() {
         super.onDestroy()
         if (::boost.isInitialized) boost.release()
+        if (::equalizer.isInitialized) equalizer.release()
+        playerView = null
         mediaSession?.let { PlaybackService.detach(it); it.release() }
         mediaSession = null
         exoPlayer?.release()
@@ -772,4 +907,16 @@ class PlayerActivity : ComponentActivity() {
 @Composable
 private fun PlayerAction(label: String, onClick: () -> Unit) {
     TextButton(onClick = onClick) { Text(label, color = Color.White) }
+}
+
+/** At most [limit] bytes: the user may have picked a film by mistake. */
+private fun InputStream.readNBytesUpTo(limit: Int): ByteArray {
+    val out = ByteArrayOutputStream()
+    val buffer = ByteArray(16_384)
+    while (out.size() < limit) {
+        val read = read(buffer)
+        if (read < 0) break
+        out.write(buffer, 0, read)
+    }
+    return out.toByteArray()
 }

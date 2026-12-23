@@ -1,5 +1,12 @@
 package com.raouf.grabit.ui.player
 
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Button
+import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -61,6 +68,7 @@ internal fun SoundAndPlaybackSheet(state: PlayerExtrasState, onDismiss: () -> Un
                 enabled = boost.available, valueRange = 1f..MAX_BOOST,
             )
             Note(if (boost.available) "Very loud sound can distort and tire your ears." else "This phone doesn't allow boosting the sound.")
+            if (state.equalizer.bands.isNotEmpty()) EqualizerPart(state.equalizer)
             Toggle("Keep playing in the background", state.background, state.onBackground)
             Title("Stop playing after")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -74,8 +82,63 @@ internal fun SoundAndPlaybackSheet(state: PlayerExtrasState, onDismiss: () -> Un
                 modes.filter { it.first != Player.REPEAT_MODE_ALL || state.queue.size > 1 }
                     .forEach { (mode, label) -> Chip(label, state.repeat == mode) { state.onRepeat(mode) } }
             }
+            Title("Repeat a passage")
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val from = state.loopStart
+                val to = state.loopEnd
+                Chip(if (from == null) "Start here" else "From ${formatClock(from)}", from != null, state.onLoopStart)
+                Chip(if (to == null) "End here" else "To ${formatClock(to)}", to != null, state.onLoopEnd)
+                if (from != null || to != null) Chip("Clear", false, state.onLoopClear)
+            }
         }
     }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun EqualizerPart(equalizer: SoundEqualizer) {
+    Title("Equalizer")
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        EqPreset.entries.forEach { Chip(it.label, equalizer.preset == it) { equalizer.use(it) } }
+    }
+    equalizer.bands.forEachIndexed { index, band ->
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                if (band.hz >= 1000) "${(band.hz / 1000f).roundToInt()} kHz" else "${band.hz} Hz", Modifier.width(60.dp),
+                style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Slider(
+                band.gain.toFloat(), { equalizer.set(index, (it / 100).roundToInt() * 100) }, Modifier.weight(1f).height(40.dp),
+                valueRange = -equalizer.limit.toFloat()..equalizer.limit.toFloat(),
+            )
+            Text("%+d dB".format(band.gain / 100), Modifier.width(56.dp), textAlign = TextAlign.End, style = MaterialTheme.typography.labelMedium)
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun SubtitlesSheet(state: PlayerExtrasState, onDismiss: () -> Unit) {
+    ModalBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 32.dp), Arrangement.spacedBy(6.dp)) {
+            Title("Subtitles")
+            Note(state.subtitleFile ?: "You can add a file from your phone: SRT, VTT, ASS or SSA.")
+            Button({ onDismiss(); state.onPickSubtitles() }) { Text(if (state.subtitleFile == null) "Open a file" else "Open another file") }
+            Step("Size", "${(state.subtitleSize * 100).roundToInt()} %", { state.onSubtitleSize(state.subtitleSize - 0.1f) }) { state.onSubtitleSize(state.subtitleSize + 0.1f) }
+            if (state.subtitleFile != null) {
+                Step("Timing", "%+.1f s".format(state.subtitleDelay / 1000f), { state.onSubtitleDelay(state.subtitleDelay - 500) }) { state.onSubtitleDelay(state.subtitleDelay + 500) }
+                Note("Press + if the words come too early.")
+            }
+        }
+    }
+}
+
+@Composable
+private fun Step(label: String, value: String, onLess: () -> Unit, onMore: () -> Unit) = Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+    IconButton(onLess) { Icon(Icons.Rounded.Remove, "$label: less") }
+    Text(value, Modifier.width(72.dp), textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium)
+    IconButton(onMore) { Icon(Icons.Rounded.Add, "$label: more") }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -151,4 +214,18 @@ internal class PlayerExtrasState(
     val onRepeat: (Int) -> Unit,
     val onSleep: (Int) -> Unit,
     val onBackground: (Boolean) -> Unit,
+    val equalizer: SoundEqualizer,
+    val loopStart: Long?,
+    val loopEnd: Long?,
+    val onLoopStart: () -> Unit,
+    val onLoopEnd: () -> Unit,
+    val onLoopClear: () -> Unit,
+    /** The name of the file the user added, if any. Only such a file can be moved in time. */
+    val subtitleFile: String?,
+    val subtitleSize: Float,
+    val subtitleDelay: Long,
+    val onPickSubtitles: () -> Unit,
+    val onSubtitleSize: (Float) -> Unit,
+    val onSubtitleDelay: (Long) -> Unit,
+    val onCapture: (() -> Unit)?,
 )

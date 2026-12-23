@@ -1,5 +1,6 @@
 package com.raouf.grabit.ui.player
 
+import androidx.compose.material.icons.rounded.PhotoCamera
 import android.media.AudioManager
 import androidx.activity.ComponentActivity
 import androidx.compose.animation.AnimatedVisibility
@@ -233,7 +234,7 @@ internal fun VideoControls(
         AnimatedVisibility(visible && !locked, enter = fadeIn(), exit = fadeOut()) {
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f))) {
                 Box(Modifier.fillMaxSize().stableBarsPadding()) {
-                    TopBar(title, onBack, onPip, { sheet = Sheet.QUEUE }.takeIf { extras.queue.size > 1 }, Modifier.align(Alignment.TopCenter))
+                    TopBar(title, onBack, onPip, { sheet = Sheet.QUEUE }.takeIf { extras.queue.size > 1 }, extras.onCapture, Modifier.align(Alignment.TopCenter))
                     CenterButtons(player, ui, extras, Modifier.align(Alignment.Center))
                     Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
                         SeekBar(player, ui, Modifier.padding(horizontal = 16.dp))
@@ -246,7 +247,7 @@ internal fun VideoControls(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 ControlButton(Icons.Rounded.Tune, "Sound and playback") { sheet = Sheet.SOUND }
                                 SpeedMenu(player, ui) { menuOpen = it }
-                                TrackMenu(player, ui, extras.choices, C.TRACK_TYPE_TEXT, Icons.Rounded.ClosedCaption, "Subtitles") { menuOpen = it }
+                                TrackMenu(player, ui, extras.choices, C.TRACK_TYPE_TEXT, Icons.Rounded.ClosedCaption, "Subtitles", { sheet = Sheet.SUBTITLES }) { menuOpen = it }
                                 TrackMenu(player, ui, extras.choices, C.TRACK_TYPE_AUDIO, Icons.Rounded.Audiotrack, "Audio track") { menuOpen = it }
                                 ControlButton(Icons.Rounded.AspectRatio, if (filled) "Show the whole picture" else "Fill the screen", onClick = onToggleFill)
                                 ControlButton(Icons.Rounded.ScreenRotation, "Rotate", onClick = onRotate)
@@ -267,12 +268,13 @@ internal fun VideoControls(
     Sheets(sheet, extras) { sheet = null }
 }
 
-private enum class Sheet { SOUND, QUEUE }
+private enum class Sheet { SOUND, QUEUE, SUBTITLES }
 
 @Composable
 private fun Sheets(sheet: Sheet?, extras: PlayerExtrasState, onDismiss: () -> Unit) = when (sheet) {
     Sheet.SOUND -> SoundAndPlaybackSheet(extras, onDismiss)
     Sheet.QUEUE -> QueueSheet(extras, onDismiss)
+    Sheet.SUBTITLES -> SubtitlesSheet(extras, onDismiss)
     null -> Unit
 }
 
@@ -294,13 +296,14 @@ internal fun AudioControls(player: Player, extras: PlayerExtrasState, modifier: 
 }
 
 @Composable
-private fun TopBar(title: String, onBack: () -> Unit, onPip: (() -> Unit)?, onQueue: (() -> Unit)?, modifier: Modifier) {
+private fun TopBar(title: String, onBack: () -> Unit, onPip: (() -> Unit)?, onQueue: (() -> Unit)?, onCapture: (() -> Unit)?, modifier: Modifier) {
     Row(modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
         ControlButton(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onClick = onBack)
         Text(
             title, Modifier.weight(1f).padding(horizontal = 4.dp), color = Color.White,
             style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
+        onCapture?.let { ControlButton(Icons.Rounded.PhotoCamera, "Save this picture", onClick = it) }
         onQueue?.let { ControlButton(Icons.AutoMirrored.Rounded.QueueMusic, "Up next", onClick = it) }
         onPip?.let { ControlButton(Icons.Rounded.PictureInPictureAlt, "Picture in Picture", onClick = it) }
     }
@@ -378,12 +381,13 @@ private fun SpeedMenu(player: Player, ui: PlayerUi, onOpen: (Boolean) -> Unit) {
 
 private fun speedLabel(speed: Float) = "${if (speed % 1f == 0f) speed.toInt().toString() else speed.toString()}×"
 
-/** Shown only when there is something to choose. */
+/** Shown only when there is something to choose, or something more to offer. */
 @Composable
-private fun TrackMenu(player: Player, ui: PlayerUi, choices: PlayerChoices, type: Int, icon: ImageVector, label: String, onOpen: (Boolean) -> Unit) {
+private fun TrackMenu(player: Player, ui: PlayerUi, choices: PlayerChoices, type: Int, icon: ImageVector, label: String, onMore: (() -> Unit)? = null, onOpen: (Boolean) -> Unit) {
     val groups = ui.tracks.groups.filter { it.type == type && it.isSupported }
     val isText = type == C.TRACK_TYPE_TEXT
-    if (groups.size < (if (isText) 1 else 2)) return
+    if (groups.size < 2 && onMore == null) return
+    if (groups.isEmpty() && onMore != null) return ControlButton(icon, label, onClick = onMore)
     var open by remember { mutableStateOf(false) }
     fun show(value: Boolean) { open = value; onOpen(value) }
     fun select(group: Tracks.Group?) {
@@ -408,6 +412,7 @@ private fun TrackMenu(player: Player, ui: PlayerUi, choices: PlayerChoices, type
                 val language = format.language?.takeIf { it != "und" }?.let { Locale.forLanguageTag(it).displayLanguage }
                 Choice(format.label ?: language ?: "$label ${index + 1}", group.isSelected) { select(group) }
             }
+            onMore?.let { Choice("File, size and timing", false) { show(false); it() } }
         }
     }
 }

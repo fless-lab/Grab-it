@@ -65,6 +65,7 @@ datastore = { group = "androidx.datastore", name = "datastore-preferences", vers
 documentfile = { group = "androidx.documentfile", name = "documentfile", version.ref = "documentfile" }
 
 # Network / Media
+coil-video = { group = "io.coil-kt", name = "coil-video", version.ref = "coil" }
 coil-compose = { group = "io.coil-kt", name = "coil-compose", version.ref = "coil" }
 gson = { group = "com.google.code.gson", name = "gson", version.ref = "gson" }
 

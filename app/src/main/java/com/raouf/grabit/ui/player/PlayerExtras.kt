@@ -75,7 +75,7 @@ data class QueueItem(val id: Long, val path: String, val title: String, val thum
 
 private fun Download.playable() = status == DownloadStatus.COMPLETED && !filePath.isNullOrEmpty()
 
-private fun Download.toQueueItem() = QueueItem(id, filePath.orEmpty(), title, thumbnail, url, isAudioOnly)
+private fun Download.toQueueItem() = QueueItem(id, filePath.orEmpty(), title, picture, url, isAudioOnly)
 
 /** A list made by the user plays as it is, videos and music together. */
 fun playList(items: List<Download>): List<QueueItem> = items.filter { it.playable() }.map { it.toQueueItem() }
@@ -100,6 +100,15 @@ class PlayerChoices @Inject constructor(@ApplicationContext context: Context) {
     /** null: never chosen. Empty: the user turned subtitles off. */
     fun language(type: Int): String? = prefs.getString("language_$type", null)
     fun remember(type: Int, language: String?) = prefs.edit().putString("language_$type", language.orEmpty()).apply()
+
+    /** The gain of each band; empty until the equalizer is used. */
+    var equalizer: List<Int>
+        get() = prefs.getString("equalizer", null)?.split(',')?.mapNotNull { it.toIntOrNull() }.orEmpty()
+        set(value) = prefs.edit().putString("equalizer", value.joinToString(",")).apply()
+
+    var subtitleSize: Float
+        get() = prefs.getFloat("subtitle_size", 1f)
+        set(value) = prefs.edit().putFloat("subtitle_size", value).apply()
 
     /** Whether a video goes on as sound when the screen is off or another app is in front. */
     var background: Boolean

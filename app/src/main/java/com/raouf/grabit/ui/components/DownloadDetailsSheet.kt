@@ -59,7 +59,7 @@ fun DownloadDetailsSheet(download: Download, loadLog: suspend (Long) -> String, 
                 )
             }
             Spacer(Modifier.height(16.dp))
-            Detail("Site", download.source.displayName)
+            Detail("Site", download.siteName)
             Detail("Quality", download.quality.ifBlank { "Best" })
             (download.fileSize ?: download.totalBytes)?.let { Detail("Size", formatBytes(it)) }
             Detail("Link", download.url)

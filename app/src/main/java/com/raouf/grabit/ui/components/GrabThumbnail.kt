@@ -25,7 +25,10 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 
-private val colourless = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) })
+/** Grey and half as bright, so that the part that has arrived stands out. */
+private val colourless = ColorFilter.colorMatrix(
+    ColorMatrix().apply { setToSaturation(0f); for (row in 0..2) for (column in 0..2) this[row, column] *= 0.5f },
+)
 
 /**
  * The picture of a download. While the file is on its way the picture is grey and gets its colours back from left to
@@ -45,7 +48,7 @@ fun GrabThumbnail(url: String?, audio: Boolean, modifier: Modifier = Modifier, a
         Icon(if (audio) Icons.Rounded.MusicNote else Icons.Rounded.Movie, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         if (url != null) {
             if (arrived != null) {
-                AsyncImage(url, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop, colorFilter = colourless, alpha = 0.55f)
+                AsyncImage(url, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop, colorFilter = colourless)
             }
             AsyncImage(
                 url, null, contentScale = ContentScale.Crop,

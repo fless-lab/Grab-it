@@ -27,6 +27,7 @@ fun statusLine(download: Download, live: LiveProgress?, now: Long): StatusLine {
         DownloadStatus.DOWNLOADING -> {
             val total = live?.totalBytes ?: download.totalBytes
             val done = live?.downloadedBytes ?: download.downloadedBytes
+            if (total == null && fraction == 0f && done == 0L) return StatusLine("Starting", StatusTone.ACTIVE, fraction = UNKNOWN_FRACTION)
             val parts = listOfNotNull(
                 if (total != null || fraction > 0f) percent else formatBytes(done),
                 live?.speedBytesPerSec?.takeIf { it > 0 }?.let { "${formatBytes(it)}/s" },

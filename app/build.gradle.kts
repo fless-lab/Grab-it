@@ -128,6 +128,7 @@ dependencies {
 
     // Image loading
     implementation(libs.coil.compose)
+    implementation(libs.coil.video)
 
     // Media3 (ExoPlayer)
     implementation(libs.media3.exoplayer)

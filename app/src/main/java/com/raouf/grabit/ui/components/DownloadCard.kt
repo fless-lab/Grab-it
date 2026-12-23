@@ -201,7 +201,7 @@ private fun DownloadCard(
             .padding(start = if (finished) 0.dp else 12.dp, top = if (finished) 6.dp else 12.dp, bottom = if (finished) 6.dp else 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        GrabThumbnail(download.thumbnail, download.isAudioOnly, arrived = if (finished) null else (status.fraction ?: download.progress))
+        GrabThumbnail(download.picture, download.isAudioOnly, arrived = if (finished) null else (status.fraction ?: download.progress))
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(
@@ -213,7 +213,7 @@ private fun DownloadCard(
             )
             Spacer(Modifier.height(2.dp))
             Text(
-                listOf(download.source.displayName, download.quality).filter { it.isNotBlank() }.joinToString(", "),
+                listOf(download.siteName, download.quality).filter { it.isNotBlank() && it != "Best" }.joinToString(", "),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
@@ -228,7 +228,7 @@ private fun DownloadCard(
                     status.text,
                     style = MaterialTheme.typography.labelMedium,
                     color = colorOf(status.tone),
-                    maxLines = 2,
+                    maxLines = if (status.tone == StatusTone.ERROR) 5 else 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )

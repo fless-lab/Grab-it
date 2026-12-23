@@ -157,8 +157,9 @@ fun HomeScreen(
             LaunchedEffect(newest) { if (newest != null) listState.animateScrollToItem(0) }
             LazyColumn(state = listState, contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 item(key = "filters") { Filters(filter, viewModel::setFilter, sort, viewModel::setSort) }
-                if (coming.isNotEmpty()) {
-                    val files = coming.flatMap { it.files }
+                val (stopped, moving) = coming.partition { item -> item.files.all { it.status == DownloadStatus.FAILED } }
+                if (moving.isNotEmpty()) {
+                    val files = moving.flatMap { it.files }
                     item(key = "coming") {
                         SectionTitle("On the way") {
                             val label = when {
@@ -166,10 +167,14 @@ fun HomeScreen(
                                 files.any { it.status == DownloadStatus.PAUSED } -> "Resume all"
                                 else -> null
                             }
-                            if (label != null && files.size > 1) TextButton({ viewModel.pauseOrResume(coming) }) { Text(label) }
+                            if (label != null && files.size > 1) TextButton({ viewModel.pauseOrResume(moving) }) { Text(label) }
                         }
                     }
-                    rows(coming)
+                    rows(moving)
+                }
+                if (stopped.isNotEmpty()) {
+                    item(key = "stopped") { SectionTitle("Not finished") }
+                    rows(stopped)
                 }
                 if (here.isNotEmpty()) {
                     item(key = "here") { SectionTitle("On this phone") }
@@ -248,7 +253,7 @@ private fun SectionTitle(text: String, action: @Composable () -> Unit = {}) =
     }
 
 private fun DownloadItem.matches(query: String): Boolean = query.isEmpty() || when (this) {
-    is DownloadItem.Single -> download.title.contains(query, ignoreCase = true) || download.source.displayName.contains(query, ignoreCase = true)
+    is DownloadItem.Single -> download.title.contains(query, ignoreCase = true) || download.siteName.contains(query, ignoreCase = true)
     is DownloadItem.PlaylistGroup -> title.contains(query, ignoreCase = true) || downloads.any { it.title.contains(query, ignoreCase = true) }
 }
 

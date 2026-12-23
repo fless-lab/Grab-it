@@ -1,5 +1,13 @@
 package com.raouf.grabit.ui.lists
 
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -108,7 +116,7 @@ fun AddToListSheet(download: Download, onDismiss: () -> Unit, viewModel: ListsVi
 
 @Composable
 private fun NewListRow(onClick: () -> Unit) = Row(
-    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(12.dp),
+    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(vertical = 12.dp),
     verticalAlignment = Alignment.CenterVertically,
 ) {
     Picture(null, Icons.Rounded.Add)
@@ -141,10 +149,18 @@ private fun Picture(url: String?, icon: ImageVector) = Box(
 @Composable
 private fun NameDialog(title: String, initial: String, onDismiss: () -> Unit, onName: (String) -> Unit) {
     var name by rememberSaveable { mutableStateOf(initial) }
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
-        text = { OutlinedTextField(name, { name = it.take(MAX_NAME) }, singleLine = true, label = { Text("Name") }) },
+        text = {
+            OutlinedTextField(
+                name, { name = it.take(MAX_NAME) }, Modifier.focusRequester(focus), singleLine = true, label = { Text("Name") },
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { if (name.isNotBlank()) onName(name) }),
+            )
+        },
         confirmButton = { TextButton({ onName(name) }, enabled = name.isNotBlank()) { Text("Save") } },
         dismissButton = { TextButton(onDismiss) { Text("Cancel") } },
     )
@@ -189,7 +205,7 @@ fun ListDetailScreen(onBack: () -> Unit, onPlay: (Download, listId: Long) -> Uni
                         .clickable(enabled = playable(file)) { onPlay(file, viewModel.id) }.padding(start = 12.dp, top = 8.dp, bottom = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Picture(file.thumbnail, if (file.isAudioOnly) Icons.Rounded.AudioFile else Icons.Rounded.VideoFile)
+                    Picture(file.picture, if (file.isAudioOnly) Icons.Rounded.AudioFile else Icons.Rounded.VideoFile)
                     Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                         Text(file.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
                         if (!playable(file)) Text(
