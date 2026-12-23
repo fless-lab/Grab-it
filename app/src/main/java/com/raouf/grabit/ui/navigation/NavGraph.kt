@@ -1,5 +1,6 @@
 package com.raouf.grabit.ui.navigation
 
+import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.navigation.NavHostController
@@ -17,26 +18,32 @@ import com.raouf.grabit.ui.playlist.PlaylistDetailScreen
 import com.raouf.grabit.ui.playlist.PlaylistScreen
 import com.raouf.grabit.ui.preview.PreviewScreen
 import com.raouf.grabit.ui.settings.SettingsScreen
-import java.net.URLEncoder
 
 object Routes {
     const val ONBOARDING = "onboarding"
     const val HOME = "home"
-    const val PREVIEW = "preview/{url}"
+    const val PREVIEW = "preview/{url}?referer={referer}&title={title}"
     const val PLAYLIST = "playlist/{url}"
     const val PLAYLIST_DETAIL = "playlist_detail/{playlistId}"
-    const val BROWSER = "browser"
+    const val BROWSER = "browser?url={url}"
     const val SETTINGS = "settings"
     const val SAFE_ZONE = "safe_zone"
 
     fun preview(url: String): String =
-        "preview/${URLEncoder.encode(url, "UTF-8")}"
+        "preview/${Uri.encode(url)}"
+
+    /** A media address found on a page, which is needed to fetch and to name it. */
+    fun media(url: String, page: String, title: String): String =
+        "${preview(url)}?referer=${Uri.encode(page)}&title=${Uri.encode(title)}"
+
+    fun browser(url: String? = null): String =
+        if (url == null) "browser" else "browser?url=${Uri.encode(url)}"
 
     fun playlist(url: String): String =
-        "playlist/${URLEncoder.encode(url, "UTF-8")}"
+        "playlist/${Uri.encode(url)}"
 
     fun playlistDetail(playlistId: String): String =
-        "playlist_detail/${URLEncoder.encode(playlistId, "UTF-8")}"
+        "playlist_detail/${Uri.encode(playlistId)}"
 
     /** Route to the right screen based on URL type */
     fun forUrl(url: String): String = if (isPlaylistUrl(url)) playlist(url) else preview(url)
@@ -91,7 +98,7 @@ fun GrabitNavGraph(
                     navController.navigate(Routes.SETTINGS)
                 },
                 onNavigateToBrowser = {
-                    navController.navigate(Routes.BROWSER)
+                    navController.navigate(Routes.browser())
                 },
                 onNavigateToSafeZone = {
                     val activity = context as? androidx.fragment.app.FragmentActivity
@@ -118,9 +125,14 @@ fun GrabitNavGraph(
 
         composable(
             route = Routes.PREVIEW,
-            arguments = listOf(navArgument("url") { type = NavType.StringType }),
+            arguments = listOf(
+                navArgument("url") { type = NavType.StringType },
+                navArgument("referer") { type = NavType.StringType; nullable = true },
+                navArgument("title") { type = NavType.StringType; nullable = true },
+            ),
         ) {
             PreviewScreen(
+                onOpenInBrowser = { url -> navController.navigate(Routes.browser(url)) },
                 onBack = { navController.popBackStack() },
                 onDownloadStarted = {
                     navController.navigate(Routes.HOME) {
@@ -151,8 +163,13 @@ fun GrabitNavGraph(
             )
         }
 
-        composable(Routes.BROWSER) {
+        composable(
+            route = Routes.BROWSER,
+            arguments = listOf(navArgument("url") { type = NavType.StringType; nullable = true }),
+        ) { entry ->
             BrowserScreen(
+                initialUrl = entry.arguments?.getString("url"),
+                onDownloadMedia = { media, page, title -> navController.navigate(Routes.media(media, page, title)) },
                 onBack = { navController.popBackStack() },
                 onDownloadUrl = { url ->
                     navController.navigate(Routes.forUrl(url))

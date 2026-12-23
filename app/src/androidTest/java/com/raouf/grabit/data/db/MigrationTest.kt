@@ -80,7 +80,7 @@ class MigrationTest {
         v5.close()
 
         val db = Room.databaseBuilder(context, AppDatabase::class.java, dbName)
-            .addMigrations(MIGRATION_5_6)
+            .addMigrations(MIGRATION_5_6, MIGRATION_6_7)
             .build()
         try {
             val dao = db.downloadDao()

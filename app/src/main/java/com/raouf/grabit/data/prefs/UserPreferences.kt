@@ -31,6 +31,7 @@ class UserPreferences @Inject constructor(
         val ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")
         val APP_LOCK = booleanPreferencesKey("app_lock")
         val HIDE_FROM_GALLERY = booleanPreferencesKey("hide_from_gallery")
+        val STAY_SIGNED_IN = booleanPreferencesKey("stay_signed_in")
         val SKIPPED_VERSION_TAG = stringPreferencesKey("skipped_version_tag")
         val AUTO_UPDATE = booleanPreferencesKey("auto_update")
         val WIFI_ONLY = booleanPreferencesKey("wifi_only")
@@ -140,4 +141,8 @@ class UserPreferences @Inject constructor(
             it.remove(Keys.PENDING_UPDATE_VERSION)
         }
     }
+
+    /** Browser sign-ins outlive the visit. Off: nothing of a visit is kept. */
+    val staySignedIn: Flow<Boolean> = context.dataStore.data.map { it[Keys.STAY_SIGNED_IN] ?: false }
+    suspend fun setStaySignedIn(v: Boolean) { context.dataStore.edit { it[Keys.STAY_SIGNED_IN] = v } }
 }

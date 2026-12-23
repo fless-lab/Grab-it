@@ -9,6 +9,10 @@ data class VideoInfo(
     val source: VideoSource,
     val formats: List<VideoFormat>,
     val subtitleLanguages: List<String> = emptyList(),
+    /** Set when the site only answered to the account signed in to in the browser. */
+    val cookiesPath: String? = null,
+    val userAgent: String? = null,
+    val referer: String? = null,
 )
 
 data class VideoFormat(

@@ -24,6 +24,7 @@ data class ArgsInput(
     val jsRuntimeArg: String?,
     /** Result of an earlier analysis; yt-dlp falls back to the page when it no longer works. */
     val infoFile: File? = null,
+    val referer: String? = null,
 )
 
 object YtDlpArgs {
@@ -46,8 +47,8 @@ object YtDlpArgs {
                 addAll(listOf("--write-subs", "--write-auto-subs", "--embed-subs", "--sub-langs", input.subLangs, "--convert-subs", "srt"))
             }
         }
-        addAll(identity(input.cookiesPath, input.userAgent, input.jsRuntimeArg))
-        addAll(source(input.url, input.infoFile))
+        addAll(identity(input.cookiesPath, input.userAgent, input.jsRuntimeArg, input.referer))
+        addAll(source(input.url, input.infoFile, input.cookiesPath))
     }
 
     fun infoJson(
@@ -59,15 +60,17 @@ object YtDlpArgs {
         userAgent: String?,
         jsRuntimeArg: String?,
         infoFile: File? = null,
+        referer: String? = null,
     ): List<String> = buildList {
         addAll(listOf("-J", "--no-playlist", "--no-warnings", "--socket-timeout", "20"))
         addAll(format(formatId, isAudioOnly, compatSort))
-        addAll(identity(cookiesPath, userAgent, jsRuntimeArg))
-        addAll(source(url, infoFile))
+        addAll(identity(cookiesPath, userAgent, jsRuntimeArg, referer))
+        addAll(source(url, infoFile, cookiesPath))
     }
 
-    private fun source(url: String, infoFile: File?): List<String> =
-        infoFile?.let { listOf("--load-info-json", it.path) } ?: listOf("--", url)
+    private fun source(url: String, infoFile: File?, cookiesPath: String?): List<String> =
+        infoFile?.let { listOf("--load-info-json", it.path) }
+            ?: listOf("--", if (cookiesPath == null) SiteLinks.withoutAccount(url) else url)
 
     private fun format(formatId: String, isAudioOnly: Boolean, compatSort: Boolean): List<String> = when {
         isAudioOnly -> listOf("-f", Formats.AUDIO)
@@ -75,9 +78,10 @@ object YtDlpArgs {
         else -> listOf("-f", formatId)
     }
 
-    private fun identity(cookiesPath: String?, userAgent: String?, jsRuntimeArg: String?): List<String> = buildList {
+    private fun identity(cookiesPath: String?, userAgent: String?, jsRuntimeArg: String?, referer: String?): List<String> = buildList {
         cookiesPath?.let { addAll(listOf("--cookies", it)) }
         userAgent?.let { addAll(listOf("--user-agent", it)) }
+        referer?.let { addAll(listOf("--add-headers", "Referer:$it")) }
         jsRuntimeArg?.let { addAll(listOf("--js-runtimes", it)) }
     }
 }

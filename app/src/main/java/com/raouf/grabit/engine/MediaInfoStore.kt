@@ -28,7 +28,7 @@ class MediaInfoStore @Inject constructor(@ApplicationContext private val context
         try {
             dir.mkdirs()
             dir.listFiles().orEmpty().filter { System.currentTimeMillis() - it.lastModified() >= TTL_MS }.forEach { it.delete() }
-            temp.writeText(info.toString())
+            temp.writeText(withUsualExtensions(info).toString())
             if (!temp.renameTo(target)) temp.delete()
         } catch (_: IOException) {
             temp.delete()
@@ -44,7 +44,21 @@ class MediaInfoStore @Inject constructor(@ApplicationContext private val context
         return File(dir, "$hash.json")
     }
 
+    /** Some sites serve videos under made-up extensions, which yt-dlp refuses to write. */
+    private fun withUsualExtensions(info: JsonObject): JsonObject = info.deepCopy().also { copy ->
+        val formats = listOf("formats", "requested_formats", "requested_downloads")
+            .flatMap { key -> copy.get(key)?.takeIf { it.isJsonArray }?.asJsonArray?.toList().orEmpty() }
+        (formats + copy).filter { it.isJsonObject }.map { it.asJsonObject }.forEach { format ->
+            val ext = format.get("ext")?.takeIf { it.isJsonPrimitive }?.asString
+            if (ext != null && ext.lowercase() !in usual) format.addProperty("ext", "mp4")
+        }
+    }
+
     private companion object {
+        val usual = setOf(
+            "mp4", "m4v", "webm", "mkv", "mov", "flv", "avi", "ts", "3gp", "mpg", "mpeg", "ogv", "wmv", "m4a", "mp3", "aac",
+            "ogg", "opus", "oga", "wav", "flac", "weba", "mka", "ac3", "eac3", "mhtml", "gif", "jpg", "jpeg", "png", "webp",
+        )
         const val TTL_MS = 60 * 60 * 1000L
     }
 }

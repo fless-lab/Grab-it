@@ -10,7 +10,7 @@ fun errorMessage(kind: String?): String = when (ErrorKind.entries.firstOrNull { 
     ErrorKind.NETWORK -> "Can't reach the site. Check your connection, then retry."
     ErrorKind.EXPIRED -> "The site refused the download. Retry in a few minutes."
     ErrorKind.BOT_CHECK -> "The site is limiting downloads for now. Retry later or on another network."
-    ErrorKind.LOGIN_REQUIRED -> "This content needs an account. Grab'it can't sign in to sites yet."
+    ErrorKind.LOGIN_REQUIRED -> "This content needs an account. Sign in to the site in Grab'it's browser, then retry."
     ErrorKind.GEO -> "This content is blocked in your region."
     ErrorKind.UNSUPPORTED -> "This link isn't supported."
     ErrorKind.FORMAT_UNAVAILABLE -> "This quality is no longer available. Pick another one."

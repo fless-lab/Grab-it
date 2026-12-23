@@ -1,9 +1,11 @@
 package com.raouf.grabit.engine
 
+import android.content.Context
 import android.os.Process
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLException
 import com.yausername.youtubedl_android.YoutubeDLRequest
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
 import java.io.File
@@ -20,11 +22,15 @@ interface YtDlpRunner {
     fun killHelpers(dir: File)
 }
 
-class YoutubeDlRunner @Inject constructor() : YtDlpRunner {
+class YoutubeDlRunner @Inject constructor(@ApplicationContext context: Context) : YtDlpRunner {
+
+    private val cache = EngineCache(File(context.cacheDir, "yt-dlp"), File(context.noBackupFilesDir, "yt-dlp-plugins"))
 
     override suspend fun run(processId: String, args: List<String>, onLine: (String) -> Unit): String =
         runInterruptible(Dispatchers.IO) {
             val request = YoutubeDLRequest(emptyList<String>()).addCommands(args)
+            // As options: the library adds --no-cache-dir unless it finds one here
+            cache.prepare().forEach { (name, value) -> request.addOption(name, value) }
             try {
                 YoutubeDL.getInstance().execute(request, processId) { _, _, line -> onLine(line) }.out
             } catch (e: YoutubeDLException) {

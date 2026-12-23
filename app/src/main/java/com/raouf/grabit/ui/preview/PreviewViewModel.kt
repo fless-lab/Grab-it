@@ -24,6 +24,8 @@ data class PreviewState(
     val error: String? = null,
     /** The site is unreachable for now: the link can still be queued. */
     val canQueueForLater: Boolean = false,
+    /** Opening the page may help: signing in there, or picking the video that plays on it. */
+    val canOpenInBrowser: Boolean = false,
     val selectedFormat: VideoFormat? = null,
     val downloadStarted: Boolean = false,
     val subtitlesEnabled: Boolean = false,
@@ -38,7 +40,10 @@ class PreviewViewModel @Inject constructor(
 ) : ViewModel() {
 
     // Already decoded by the navigation library.
-    private val url: String = savedStateHandle.get<String>("url").orEmpty()
+    val url: String = savedStateHandle.get<String>("url").orEmpty()
+    private val referer: String? = savedStateHandle["referer"]
+    /** The page's title: a bare media address only has a file name. */
+    private val pageTitle: String? = savedStateHandle["title"]
     private var submitted = false
 
     private val _state = MutableStateFlow(PreviewState())
@@ -52,7 +57,8 @@ class PreviewViewModel @Inject constructor(
         viewModelScope.launch {
             _state.value = PreviewState(isLoading = true)
             try {
-                val info = extractor.extract(url, forceRefresh = forceRefresh)
+                val info = extractor.extract(url, forceRefresh, referer)
+                    .let { info -> pageTitle?.takeIf { it.isNotBlank() }?.let { info.copy(title = it) } ?: info }
                 _state.value = PreviewState(
                     isLoading = false,
                     info = info,
@@ -61,10 +67,12 @@ class PreviewViewModel @Inject constructor(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                val kind = ErrorClassifier.classify(e.message, e)
                 _state.value = PreviewState(
                     isLoading = false,
                     error = errorMessage(e),
-                    canQueueForLater = ErrorClassifier.classify(e.message, e) == ErrorKind.NETWORK,
+                    canQueueForLater = kind == ErrorKind.NETWORK,
+                    canOpenInBrowser = referer == null && kind !in setOf(ErrorKind.NETWORK, ErrorKind.STORAGE, ErrorKind.ENGINE),
                 )
             }
         }
@@ -106,6 +114,7 @@ class PreviewViewModel @Inject constructor(
                     url = info.url, title = info.title, thumbnail = info.thumbnail, source = info.source,
                     formatId = format.formatId, quality = format.quality, isAudioOnly = format.isAudioOnly,
                     subLangs = subLangs.joinToString(",").ifBlank { null },
+                    cookiesPath = info.cookiesPath, userAgent = info.userAgent, referer = info.referer,
                 ),
             )
             _state.value = _state.value.copy(downloadStarted = true)

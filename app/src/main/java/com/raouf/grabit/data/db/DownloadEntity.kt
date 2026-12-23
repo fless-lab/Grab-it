@@ -38,6 +38,7 @@ data class DownloadEntity(
     val userAgent: String? = null,
     val nextRetryAt: Long? = null,
     val fileMissing: Boolean = false,
+    val referer: String? = null,
 ) {
     fun toDomain(): Download = Download(
         id = id,
@@ -69,6 +70,7 @@ data class DownloadEntity(
         userAgent = userAgent,
         nextRetryAt = nextRetryAt,
         fileMissing = fileMissing,
+        referer = referer,
     )
 
     companion object {
@@ -102,6 +104,7 @@ data class DownloadEntity(
             userAgent = d.userAgent,
             nextRetryAt = d.nextRetryAt,
             fileMissing = d.fileMissing,
+            referer = d.referer,
         )
     }
 }

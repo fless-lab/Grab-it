@@ -29,11 +29,13 @@ class MediaBackendTest {
         var output = ""
         var lines = emptyList<String>()
         var error: IOException? = null
+        var needsCookies = false
         var args = emptyList<String>()
         override suspend fun run(processId: String, args: List<String>, onLine: (String) -> Unit): String {
             this.args = args
             lines.forEach(onLine)
             error?.let { throw it }
+            if (needsCookies && "--cookies" !in args) throw IOException("Account authentication is required. Use --cookies")
             return output
         }
         override fun kill(processId: String) = true
@@ -44,7 +46,8 @@ class MediaBackendTest {
     private val logs = DownloadLogStore(ApplicationProvider.getApplicationContext<Context>())
     private val infos = MediaInfoStore(ApplicationProvider.getApplicationContext<Context>())
     private val gate = EngineGate(FakeUpdater(), FakeSettings()) { 0 }
-    private val backend = MediaBackend(runner, gate, logs, FakeSettings(), { null }, infos)
+    private val backend = MediaBackend(runner, gate, logs, FakeSettings(), { null }, infos, { session })
+    private var session: SiteSession? = null
     private val item = DownloadEntity(
         id = 5, url = "https://e.com/v", title = "t", thumbnail = null, source = "OTHER", status = "QUEUED",
         formatId = Formats.COMPAT_DEFAULT,
@@ -52,6 +55,28 @@ class MediaBackendTest {
 
     @Before
     fun init() = runTest { gate.init() }
+
+    @Test
+    fun accountIsUsedOnlyWhenTheSiteAsksForIt() = runTest {
+        runner.output = """{"title":"A","format_id":"18"}"""
+        session = SiteSession("/c.txt", "UA")
+        backend.prepare(item)
+        assertFalse("--cookies" in runner.args)
+        runner.needsCookies = true
+        backend.prepare(item.copy(id = 6, url = "https://e.com/private"))
+        assertTrue("--cookies" in runner.args)
+        val out = tmp.newFile("6.mp4")
+        runner.lines = listOf("GRABIT_FILE|${out.path}")
+        backend.download(item.copy(id = 6, url = "https://e.com/private"), Prepared(), tmp.root) {}
+        assertTrue("/c.txt" in runner.args)
+    }
+
+    @Test
+    fun madeUpExtensionsBecomeVideos() = runTest {
+        val info = """{"ext":"IRZXSOY","formats":[{"ext":"IRZXSOY"},{"ext":"webm"}]}"""
+        infos.save("https://e.com/snap", com.google.gson.JsonParser.parseString(info).asJsonObject)
+        assertEquals("""{"ext":"mp4","formats":[{"ext":"mp4"},{"ext":"webm"}]}""", infos.fresh("https://e.com/snap")!!.readText())
+    }
 
     @Test
     fun oneAnalysisServesTheWholeDownload() = runTest {

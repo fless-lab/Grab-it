@@ -30,4 +30,6 @@ data class Download(
     val userAgent: String? = null,
     val nextRetryAt: Long? = null,
     val fileMissing: Boolean = false,
+    /** The page a direct media address was found on; some sites refuse the address without it. */
+    val referer: String? = null,
 )

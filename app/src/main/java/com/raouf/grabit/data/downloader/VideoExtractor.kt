@@ -9,11 +9,16 @@ import com.raouf.grabit.domain.model.VideoFormat
 import com.raouf.grabit.domain.model.VideoInfo
 import com.raouf.grabit.domain.model.VideoSource
 import com.raouf.grabit.engine.EngineGate
+import com.raouf.grabit.engine.ErrorClassifier
 import com.raouf.grabit.engine.Formats
 import com.raouf.grabit.engine.MediaInfoStore
+import com.raouf.grabit.engine.SiteLinks
+import com.raouf.grabit.engine.SiteSession
+import com.raouf.grabit.engine.SiteSessions
 import com.raouf.grabit.engine.YtDlpArgs
 import com.raouf.grabit.engine.YtDlpRunner
 import com.raouf.grabit.engine.model.EngineSettings
+import com.raouf.grabit.engine.model.ErrorKind
 import com.raouf.grabit.engine.model.JsRuntimeProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -29,6 +34,7 @@ class VideoExtractor @Inject constructor(
     private val settings: EngineSettings,
     private val jsRuntime: JsRuntimeProvider,
     private val infos: MediaInfoStore,
+    private val sessions: SiteSessions,
 ) {
 
     companion object {
@@ -45,7 +51,7 @@ class VideoExtractor @Inject constructor(
         }
     }
 
-    suspend fun extract(url: String, forceRefresh: Boolean = false): VideoInfo = withContext(Dispatchers.IO) {
+    suspend fun extract(url: String, forceRefresh: Boolean = false, referer: String? = null): VideoInfo = withContext(Dispatchers.IO) {
         // Check cache first
         if (!forceRefresh) {
             synchronized(cache) { cache[url] }?.let { entry ->
@@ -57,11 +63,22 @@ class VideoExtractor @Inject constructor(
             }
         }
 
-        val args = YtDlpArgs.infoJson(
-            url, Formats.COMPAT_DEFAULT, false, !settings.maxQuality(), null, null, jsRuntime.arg(),
+        suspend fun analyse(session: SiteSession?) = parseObject(
+            ytDlp(
+                YtDlpArgs.infoJson(
+                    url, Formats.COMPAT_DEFAULT, false, !settings.maxQuality(), session?.cookiesPath, session?.userAgent,
+                    jsRuntime.arg(), referer = referer,
+                ),
+            ),
         )
-        val root = parseObject(ytDlp(args))
-        infos.save(url, root)
+        var session: SiteSession? = null
+        val root = try {
+            analyse(null).also { infos.save(url, it) }
+        } catch (e: IOException) {
+            if (ErrorClassifier.classify(e.message, e) != ErrorKind.LOGIN_REQUIRED) throw e
+            session = sessions.open(url) ?: throw e
+            analyse(session)
+        }
         // Posts with several videos come back as a list; the first one is what gets downloaded.
         val json = root.get("entries")?.takeIf { it.isJsonArray }?.asJsonArray
             ?.firstOrNull { it.isJsonObject }?.asJsonObject ?: root
@@ -84,6 +101,9 @@ class VideoExtractor @Inject constructor(
             source = source,
             formats = formats,
             subtitleLanguages = subtitleLangs,
+            cookiesPath = session?.cookiesPath,
+            userAgent = session?.userAgent,
+            referer = referer,
         )
 
         // Cache the result
@@ -275,10 +295,14 @@ class VideoExtractor @Inject constructor(
 
     /** A direct address with video and audio in one stream, which the player can open. */
     suspend fun getStreamUrl(url: String): String {
+        val known = synchronized(cache) { cache[url] }?.info
         val args = buildList {
             addAll(listOf("--get-url", "-f", "b[ext=mp4]/b", "--no-playlist", "--no-warnings", "--socket-timeout", "20"))
             jsRuntime.arg()?.let { addAll(listOf("--js-runtimes", it)) }
-            addAll(listOf("--", url))
+            known?.cookiesPath?.let { addAll(listOf("--cookies", it)) }
+            known?.userAgent?.let { addAll(listOf("--user-agent", it)) }
+            known?.referer?.let { addAll(listOf("--add-headers", "Referer:$it")) }
+            addAll(listOf("--", if (known?.cookiesPath == null) SiteLinks.withoutAccount(url) else url))
         }
         return ytDlp(args).lines().map { it.trim() }.firstOrNull { it.startsWith("http") }
             ?: throw IOException("Requested format is not available")

@@ -85,4 +85,8 @@ interface DownloadDao {
 
     @Query("UPDATE downloads SET formatId = :formatId WHERE id = :id")
     suspend fun setFormatId(id: Long, formatId: String)
+
+    /** Downloads that still need the account they were started with. */
+    @Query("SELECT COUNT(*) FROM downloads WHERE cookiesPath IS NOT NULL AND status != 'COMPLETED'")
+    suspend fun countNeedingAccount(): Int
 }

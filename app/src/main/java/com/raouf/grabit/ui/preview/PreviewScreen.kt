@@ -45,6 +45,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -60,6 +61,7 @@ import com.raouf.grabit.ui.player.PlayerActivity
 fun PreviewScreen(
     onBack: () -> Unit,
     onDownloadStarted: () -> Unit = onBack,
+    onOpenInBrowser: (String) -> Unit = {},
     viewModel: PreviewViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -125,10 +127,17 @@ fun PreviewScreen(
                             state.error!!,
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(horizontal = 32.dp),
                         )
                         Spacer(Modifier.height(16.dp))
                         TextButton(onClick = { viewModel.retry() }) {
                             Text("Retry", color = MaterialTheme.colorScheme.primary)
+                        }
+                        if (state.canOpenInBrowser) {
+                            TextButton(onClick = { onOpenInBrowser(viewModel.url) }) {
+                                Text("Open in the browser", color = MaterialTheme.colorScheme.primary)
+                            }
                         }
                         if (state.canQueueForLater) {
                             TextButton(onClick = { viewModel.queueForLater() }) {

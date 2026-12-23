@@ -17,6 +17,8 @@ import com.raouf.grabit.engine.PrefsSaveOptions
 import com.raouf.grabit.engine.SaveOptionsProvider
 import com.raouf.grabit.engine.YoutubeDlRunner
 import com.raouf.grabit.engine.YoutubeDlUpdater
+import com.raouf.grabit.engine.BrowserSessions
+import com.raouf.grabit.engine.SiteSessions
 import com.raouf.grabit.engine.YtDlpRunner
 import com.raouf.grabit.engine.host.EngineNotifications
 import com.raouf.grabit.engine.model.Clock
@@ -36,6 +38,7 @@ import dagger.hilt.components.SingletonComponent
 @InstallIn(SingletonComponent::class)
 interface EngineModule {
 
+    @Binds fun sessions(impl: BrowserSessions): SiteSessions
     @Binds fun runner(impl: YoutubeDlRunner): YtDlpRunner
     @Binds fun updater(impl: YoutubeDlUpdater): EngineUpdater
     @Binds fun finalizer(impl: Finalizer): FileFinalizer

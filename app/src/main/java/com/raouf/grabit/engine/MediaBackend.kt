@@ -4,12 +4,14 @@ import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.raouf.grabit.data.db.DownloadEntity
 import com.raouf.grabit.engine.model.EngineSettings
+import com.raouf.grabit.engine.model.ErrorKind
 import com.raouf.grabit.engine.model.JsRuntimeProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 
 /** Video and audio sites, through yt-dlp. */
@@ -20,15 +22,33 @@ class MediaBackend @Inject constructor(
     private val settings: EngineSettings,
     private val jsRuntime: JsRuntimeProvider,
     private val infos: MediaInfoStore,
+    private val sessions: SiteSessions,
 ) : DownloadBackend {
 
     override fun accepts(url: String): Boolean =
         url.startsWith("http://", ignoreCase = true) || url.startsWith("https://", ignoreCase = true)
 
+    /** Downloads that turned out to need the account the user is signed in to. */
+    private val signedIn = ConcurrentHashMap<Long, SiteSession>()
+
+    private fun withSession(item: DownloadEntity): DownloadEntity =
+        signedIn[item.id]?.let { item.copy(cookiesPath = it.cookiesPath, userAgent = it.userAgent) } ?: item
+
     override suspend fun prepare(item: DownloadEntity): Prepared {
+        val known = withSession(item)
+        return try {
+            analyse(known)
+        } catch (e: IOException) {
+            if (known.cookiesPath != null || ErrorClassifier.classify(e.message, e) != ErrorKind.LOGIN_REQUIRED) throw e
+            signedIn[item.id] = sessions.open(item.url) ?: throw e
+            analyse(withSession(item))
+        }
+    }
+
+    private suspend fun analyse(item: DownloadEntity): Prepared {
         val args = YtDlpArgs.infoJson(
             item.url, item.formatId, item.isAudioOnly, !settings.maxQuality(),
-            item.cookiesPath, item.userAgent, jsRuntime.arg(), rememberedInfo(item),
+            item.cookiesPath, item.userAgent, jsRuntime.arg(), rememberedInfo(item), item.referer,
         )
         val out = forgettingInfoOnError(item) { gate.useEngine { runner.run("info-${item.id}", args) {} } }
         val start = out.indexOf('{')
@@ -54,12 +74,13 @@ class MediaBackend @Inject constructor(
         workDir: File,
         emit: (BackendEvent) -> Unit,
     ): File {
+        @Suppress("NAME_SHADOWING") val item = withSession(item)
         val args = YtDlpArgs.download(
             ArgsInput(
                 url = item.url, workDir = workDir, id = item.id, formatId = item.formatId,
                 isAudioOnly = item.isAudioOnly, subLangs = item.subLangs, cookiesPath = item.cookiesPath,
                 userAgent = item.userAgent, compatSort = !settings.maxQuality(), jsRuntimeArg = jsRuntime.arg(),
-                infoFile = rememberedInfo(item),
+                infoFile = rememberedInfo(item), referer = item.referer,
             ),
         )
         if (item.isAudioOnly) discardInterruptedConversion(workDir)

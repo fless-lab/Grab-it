@@ -79,7 +79,7 @@ class DownloadRepository @Inject constructor(
                 url = row.url, title = row.title, thumbnail = row.thumbnail, source = download.source,
                 formatId = row.formatId, quality = row.quality, isAudioOnly = row.isAudioOnly, subLangs = row.subLangs,
                 playlistId = row.playlistId, playlistTitle = row.playlistTitle, cookiesPath = row.cookiesPath,
-                userAgent = row.userAgent, isHidden = row.isHidden,
+                userAgent = row.userAgent, isHidden = row.isHidden, referer = row.referer,
             ),
         )
         delete(row.id, withFile = false)

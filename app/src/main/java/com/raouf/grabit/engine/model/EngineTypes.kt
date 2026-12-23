@@ -32,6 +32,7 @@ data class NewDownload(
     val cookiesPath: String? = null,
     val userAgent: String? = null,
     val isHidden: Boolean = false,
+    val referer: String? = null,
 )
 
 data class LiveProgress(

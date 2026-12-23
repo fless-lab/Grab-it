@@ -112,7 +112,7 @@ class DownloadEngine @Inject constructor(
         status = DownloadStatus.QUEUED.name, isAudioOnly = isAudioOnly, quality = quality,
         formatId = formatId, createdAt = clock.now(), playlistId = playlistId,
         playlistTitle = playlistTitle, subLangs = subLangs, cookiesPath = cookiesPath,
-        userAgent = userAgent, isHidden = isHidden,
+        userAgent = userAgent, isHidden = isHidden, referer = referer,
     )
 
     suspend fun pause(id: Long) {
