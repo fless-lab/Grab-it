@@ -1,0 +1,100 @@
+package com.raouf.grabit.engine
+
+import com.google.gson.JsonObject
+import com.google.gson.JsonParser
+import com.raouf.grabit.data.db.DownloadEntity
+import com.raouf.grabit.engine.model.EngineSettings
+import com.raouf.grabit.engine.model.JsRuntimeProvider
+import java.io.File
+import java.io.IOException
+import javax.inject.Inject
+
+/** Video and audio sites, through yt-dlp. */
+class MediaBackend @Inject constructor(
+    private val runner: YtDlpRunner,
+    private val gate: EngineGate,
+    private val logs: DownloadLogStore,
+    private val settings: EngineSettings,
+    private val jsRuntime: JsRuntimeProvider,
+) : DownloadBackend {
+
+    override fun accepts(url: String): Boolean =
+        url.startsWith("http://", ignoreCase = true) || url.startsWith("https://", ignoreCase = true)
+
+    override suspend fun prepare(item: DownloadEntity): Prepared {
+        val args = YtDlpArgs.infoJson(
+            item.url, item.formatId, item.isAudioOnly, !settings.maxQuality(),
+            item.cookiesPath, item.userAgent, jsRuntime.arg(),
+        )
+        val out = gate.useEngine { runner.run("info-${item.id}", args) {} }
+        val start = out.indexOf('{')
+        if (start < 0) throw IOException("yt-dlp returned no media information")
+        val root = JsonParser.parseString(out.substring(start)).asJsonObject
+        val info = root.array("entries")?.firstOrNull { it.isJsonObject }?.asJsonObject ?: root
+
+        val requested = info.array("requested_formats")?.map { it.asJsonObject } ?: listOf(info)
+        val streams = LinkedHashMap<String, Long?>()
+        requested.forEach { format -> format.string("format_id")?.let { streams[it] = format.streamBytes() } }
+        return Prepared(
+            title = info.string("title"),
+            thumbnail = info.string("thumbnail"),
+            totalBytes = if (streams.isNotEmpty() && streams.values.all { it != null }) streams.values.sumOf { it ?: 0L } else null,
+            streams = streams,
+        )
+    }
+
+    override suspend fun download(
+        item: DownloadEntity,
+        prepared: Prepared,
+        workDir: File,
+        emit: (BackendEvent) -> Unit,
+    ): File {
+        val args = YtDlpArgs.download(
+            ArgsInput(
+                url = item.url, workDir = workDir, id = item.id, formatId = item.formatId,
+                isAudioOnly = item.isAudioOnly, subLangs = item.subLangs, cookiesPath = item.cookiesPath,
+                userAgent = item.userAgent, compatSort = !settings.maxQuality(), jsRuntimeArg = jsRuntime.arg(),
+            ),
+        )
+        val tracker = ProgressTracker(prepared.streams, item.downloadedBytes)
+        var finalPath: String? = null
+
+        gate.useEngine {
+            runner.run("download-${item.id}", args) { line ->
+                when {
+                    tracker.onLine(line) -> emit(
+                        BackendEvent.Progress(
+                            tracker.fraction, tracker.downloadedBytes, tracker.totalBytes, tracker.speed, tracker.eta,
+                        ),
+                    )
+                    PROGRESS_PREFIX in line -> Unit
+                    FINAL_PATH_PREFIX in line -> finalPath = line.substringAfter(FINAL_PATH_PREFIX).trim()
+                    else -> {
+                        logs.append(item.id, line)
+                        if (postProcessors.any { it in line }) emit(BackendEvent.PostProcessing)
+                    }
+                }
+            }
+        }
+        return finalPath?.let(::File)?.takeIf { it.isFile }
+            ?: throw IOException("yt-dlp finished without producing a file")
+    }
+
+    override suspend fun repair() {
+        gate.update()
+    }
+
+    private fun JsonObject.string(key: String): String? =
+        get(key)?.takeIf { it.isJsonPrimitive }?.asString
+
+    private fun JsonObject.array(key: String) = get(key)?.takeIf { it.isJsonArray }?.asJsonArray
+
+    private fun JsonObject.streamBytes(): Long? =
+        listOf("filesize", "filesize_approx").firstNotNullOfOrNull { key ->
+            get(key)?.takeIf { it.isJsonPrimitive }?.asDouble?.toLong()?.takeIf { it > 0 }
+        }
+
+    private companion object {
+        val postProcessors = listOf("[Merger]", "[ExtractAudio]", "[EmbedSubtitle]")
+    }
+}

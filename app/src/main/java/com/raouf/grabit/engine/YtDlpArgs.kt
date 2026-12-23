@@ -29,6 +29,7 @@ object YtDlpArgs {
         addAll(listOf("-o", "${input.workDir.path}/${input.id}.%(ext)s"))
         addAll(listOf("--no-playlist", "--continue", "--no-mtime", "--newline"))
         addAll(listOf("--socket-timeout", "20", "--retries", "10", "--fragment-retries", "10"))
+        addAll(listOf("--concurrent-fragments", "4"))
         addAll(listOf("--progress-template", PROGRESS_TEMPLATE))
         // --print implies --quiet, which would hide progress and post-processing lines.
         addAll(listOf("--print", "after_move:$FINAL_PATH_PREFIX%(filepath)s", "--no-quiet", "--progress"))

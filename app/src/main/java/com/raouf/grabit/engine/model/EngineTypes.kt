@@ -41,3 +41,23 @@ data class LiveProgress(
 )
 
 enum class DrainResult { IDLE, WAITING_CONSTRAINT, STOPPED }
+
+fun interface Clock { fun now(): Long }
+
+fun interface FreeSpace { fun bytes(): Long }
+
+fun interface JsRuntimeProvider { fun arg(): String? }
+
+interface ConnectivityChecker {
+    fun isOnline(): Boolean
+    fun isUnmetered(): Boolean
+}
+
+interface EngineSettings {
+    suspend fun maxConcurrent(): Int
+    suspend fun wifiOnly(): Boolean
+    suspend fun maxQuality(): Boolean
+    suspend fun updateChannel(): String
+    suspend fun lastEngineUpdate(): Long
+    suspend fun setLastEngineUpdate(at: Long)
+}

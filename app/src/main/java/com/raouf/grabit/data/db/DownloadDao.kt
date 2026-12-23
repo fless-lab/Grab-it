@@ -102,4 +102,10 @@ interface DownloadDao {
 
     @Query("UPDATE downloads SET fileMissing = :missing WHERE id = :id")
     suspend fun setFileMissing(id: Long, missing: Boolean)
+
+    @Query("UPDATE downloads SET title = :title, thumbnail = :thumbnail WHERE id = :id")
+    suspend fun setInfo(id: Long, title: String, thumbnail: String?)
+
+    @Query("UPDATE downloads SET formatId = :formatId WHERE id = :id")
+    suspend fun setFormatId(id: Long, formatId: String)
 }

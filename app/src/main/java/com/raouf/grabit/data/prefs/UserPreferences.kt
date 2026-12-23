@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -33,6 +34,10 @@ class UserPreferences @Inject constructor(
         val SKIPPED_VERSION_TAG = stringPreferencesKey("skipped_version_tag")
         val AUTO_UPDATE = booleanPreferencesKey("auto_update")
         val WIFI_ONLY = booleanPreferencesKey("wifi_only")
+        val MAX_CONCURRENT = intPreferencesKey("max_concurrent")
+        val MAX_QUALITY = booleanPreferencesKey("max_quality")
+        val YTDLP_CHANNEL = stringPreferencesKey("ytdlp_channel")
+        val LAST_ENGINE_UPDATE = longPreferencesKey("last_engine_update")
         val PENDING_UPDATE_DOWNLOAD_ID = longPreferencesKey("pending_update_download_id")
         val PENDING_UPDATE_VERSION = stringPreferencesKey("pending_update_version")
     }
@@ -49,6 +54,27 @@ class UserPreferences @Inject constructor(
     val skippedVersionTag: Flow<String> = context.dataStore.data.map { it[Keys.SKIPPED_VERSION_TAG] ?: "" }
     val autoUpdate: Flow<Boolean> = context.dataStore.data.map { it[Keys.AUTO_UPDATE] ?: true }
     val wifiOnly: Flow<Boolean> = context.dataStore.data.map { it[Keys.WIFI_ONLY] ?: false }
+
+    val maxConcurrent: Flow<Int> = context.dataStore.data.map { (it[Keys.MAX_CONCURRENT] ?: 3).coerceIn(1, 5) }
+    val maxQuality: Flow<Boolean> = context.dataStore.data.map { it[Keys.MAX_QUALITY] ?: false }
+    val ytdlpChannel: Flow<String> = context.dataStore.data.map { it[Keys.YTDLP_CHANNEL] ?: "stable" }
+    val lastEngineUpdate: Flow<Long> = context.dataStore.data.map { it[Keys.LAST_ENGINE_UPDATE] ?: 0L }
+
+    suspend fun setMaxConcurrent(count: Int) {
+        context.dataStore.edit { it[Keys.MAX_CONCURRENT] = count.coerceIn(1, 5) }
+    }
+
+    suspend fun setMaxQuality(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.MAX_QUALITY] = enabled }
+    }
+
+    suspend fun setYtdlpChannel(channel: String) {
+        context.dataStore.edit { it[Keys.YTDLP_CHANNEL] = channel }
+    }
+
+    suspend fun setLastEngineUpdate(at: Long) {
+        context.dataStore.edit { it[Keys.LAST_ENGINE_UPDATE] = at }
+    }
 
     suspend fun setDownloadDir(uri: String) {
         context.dataStore.edit { it[Keys.DOWNLOAD_DIR_URI] = uri }

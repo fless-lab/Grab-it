@@ -75,6 +75,10 @@ class YtDlpArgsTest {
     }
 
     @Test
+    fun fragmentsDownloadInParallel() =
+        assertEquals("4", YtDlpArgs.download(base).valueOf("--concurrent-fragments"))
+
+    @Test
     fun urlCannotBeReadAsAnOption() =
         assertEquals(listOf("--", "--exec=x"), YtDlpArgs.download(base.copy(url = "--exec=x")).takeLast(2))
 
