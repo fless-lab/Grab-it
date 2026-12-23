@@ -1,5 +1,8 @@
 package com.raouf.grabit
 
+import com.raouf.grabit.ui.theme.ThemeMode
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.Composable
 import androidx.core.content.ContextCompat
 import androidx.activity.result.contract.ActivityResultContracts
 import android.os.Build
@@ -68,7 +71,7 @@ class MainActivity : FragmentActivity() {
 
     private var sharedUrl by mutableStateOf<String?>(null)
     private var clipboardUrl by mutableStateOf<String?>(null)
-    private var isDarkTheme by mutableStateOf(true)
+    private var themeMode by mutableStateOf(ThemeMode.PHONE)
     private var onboardingDone by mutableStateOf(true)
     private var lockEnabled by mutableStateOf(false)
     private var lastClipboardText: String? = null
@@ -88,14 +91,14 @@ class MainActivity : FragmentActivity() {
         // Read initial state synchronously to avoid UI flash
         runBlocking {
             onboardingDone = prefs.onboardingDone.first()
-            isDarkTheme = prefs.darkTheme.first()
+            themeMode = prefs.themeMode.first()
             lockEnabled = prefs.appLock.first()
         }
         lifecycleScope.launch { prefs.appLock.collect { lockEnabled = it } }
 
         // Keep collecting theme changes
         lifecycleScope.launch {
-            prefs.darkTheme.collect { isDarkTheme = it }
+            prefs.themeMode.collect { themeMode = it }
         }
 
         // Update check
@@ -210,7 +213,7 @@ class MainActivity : FragmentActivity() {
         if (savedInstanceState == null) handleIntent(intent)
 
         setContent {
-            GrabitTheme(darkTheme = isDarkTheme) {
+            GrabitTheme(darkTheme = if (themeMode == ThemeMode.PHONE) isSystemInDarkTheme() else themeMode == ThemeMode.DARK) {
                 // Keeps the current screen while the lock covers it
                 val screens = rememberSaveableStateHolder()
                 if (isLocked()) {
@@ -223,26 +226,8 @@ class MainActivity : FragmentActivity() {
                         val navController = rememberNavController()
                         val startDest = if (onboardingDone) Routes.HOME else Routes.ONBOARDING
 
-                        GrabitNavGraph(
-                            navController = navController,
-                            sharedUrl = sharedUrl,
-                            onSharedUrlConsumed = { sharedUrl = null },
-                            clipboardUrl = clipboardUrl,
-                            onDismissClipboard = { clipboardUrl = null },
-                            startDestination = startDest,
-                            onOnboardingComplete = { folderUri ->
-                                lifecycleScope.launch {
-                                    if (folderUri != null) {
-                                        prefs.setDownloadDir(folderUri)
-                                    }
-                                    prefs.setOnboardingDone()
-                                    onboardingDone = true
-                                askForStorage()
-                                }
-                            },
-                        )
-
-                        // Update banner at bottom
+                        val banner: @Composable () -> Unit = {
+                        // Sits above the navigation bar, whatever the screen
                         val update = pendingUpdate
                         if (update != null) {
                             UpdateBanner(
@@ -292,11 +277,30 @@ class MainActivity : FragmentActivity() {
                                     }
                                 },
                                 modifier = Modifier
-                                    .align(Alignment.BottomCenter)
-                                    .fillMaxWidth()
-                                    .navigationBarsPadding(),
+                                    .fillMaxWidth(),
                             )
                         }
+                        }
+                        GrabitNavGraph(
+                            banner = banner,
+                            navController = navController,
+                            sharedUrl = sharedUrl,
+                            onSharedUrlConsumed = { sharedUrl = null },
+                            clipboardUrl = clipboardUrl,
+                            onDismissClipboard = { clipboardUrl = null },
+                            startDestination = startDest,
+                            onOnboardingComplete = { folderUri ->
+                                lifecycleScope.launch {
+                                    if (folderUri != null) {
+                                        prefs.setDownloadDir(folderUri)
+                                    }
+                                    prefs.setOnboardingDone()
+                                    onboardingDone = true
+                                askForStorage()
+                                }
+                            },
+                        )
+
                     }
                 }
             }

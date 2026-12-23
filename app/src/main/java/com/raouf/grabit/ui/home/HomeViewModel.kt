@@ -17,7 +17,14 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-enum class HomeTab { ALL, ACTIVE, COMPLETED }
+enum class HomeFilter(val label: String) { ALL("All"), VIDEOS("Videos"), MUSIC("Music") }
+
+enum class HomeSort(val label: String) { NEWEST("Newest first"), NAME("By name"), SIZE("Largest first") }
+
+/** What is still on its way, and what is on the phone. */
+data class Library(val coming: List<DownloadItem>, val here: List<DownloadItem>) {
+    val isEmpty get() = coming.isEmpty() && here.isEmpty()
+}
 
 sealed class DownloadItem {
     data class Single(val download: Download) : DownloadItem()
@@ -49,18 +56,16 @@ class HomeViewModel @Inject constructor(
 
     val actions = DownloadActions(repository, viewModelScope)
 
-    private val _tab = MutableStateFlow(HomeTab.ALL)
-    val tab = _tab.asStateFlow()
+    private val _filter = MutableStateFlow(HomeFilter.ALL)
+    val filter = _filter.asStateFlow()
+    private val _sort = MutableStateFlow(HomeSort.NEWEST)
+    val sort = _sort.asStateFlow()
 
     /** null until the database has answered, so that the empty state does not flash. */
-    val items = combine(repository.observeAll(), tab) { downloads, tab ->
-        groupDownloads(
-            when (tab) {
-                HomeTab.ALL -> downloads
-                HomeTab.ACTIVE -> downloads.filter { it.status != DownloadStatus.COMPLETED }
-                HomeTab.COMPLETED -> downloads.filter { it.status == DownloadStatus.COMPLETED }
-            },
-        )
+    val library = combine(repository.observeAll(), filter, sort) { downloads, filter, sort ->
+        val kept = downloads.filter { filter == HomeFilter.ALL || it.isAudioOnly == (filter == HomeFilter.MUSIC) }
+        val (here, coming) = groupDownloads(kept).partition { it.isHere }
+        Library(coming, sorted(here, sort))
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     val engineBroken = gate.ready.map { it == false }
@@ -98,8 +103,40 @@ class HomeViewModel @Inject constructor(
         }
     }
 
-    fun setTab(tab: HomeTab) { _tab.value = tab }
+    fun setFilter(filter: HomeFilter) { _filter.value = filter }
+    fun setSort(sort: HomeSort) { _sort.value = sort }
+
+    /** Pauses everything that runs or waits; with nothing to pause, starts what was paused again. */
+    fun pauseOrResume(items: List<DownloadItem>) {
+        val files = items.flatMap { it.files }
+        val pausable = files.filter { it.status.canPause }
+        if (pausable.isNotEmpty()) pausable.forEach { actions.pause(it.id) }
+        else files.filter { it.status == DownloadStatus.PAUSED }.forEach { actions.resume(it.id) }
+    }
 
     fun deletePlaylistGroup(downloads: List<Download>, deleteFiles: Boolean) =
         downloads.forEach { actions.delete(it.id, deleteFiles) }
+}
+
+val DownloadStatus.canPause get() = this != DownloadStatus.COMPLETED && this != DownloadStatus.PAUSED && this != DownloadStatus.FAILED
+
+val DownloadItem.files: List<Download>
+    get() = when (this) {
+        is DownloadItem.Single -> listOf(download)
+        is DownloadItem.PlaylistGroup -> downloads
+    }
+
+private val DownloadItem.isHere get() = files.all { it.status == DownloadStatus.COMPLETED }
+
+private val DownloadItem.name
+    get() = when (this) {
+        is DownloadItem.Single -> download.title
+        is DownloadItem.PlaylistGroup -> title
+    }
+
+/** [items] come newest first. */
+internal fun sorted(items: List<DownloadItem>, sort: HomeSort): List<DownloadItem> = when (sort) {
+    HomeSort.NEWEST -> items
+    HomeSort.NAME -> items.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
+    HomeSort.SIZE -> items.sortedByDescending { item -> item.files.sumOf { it.fileSize ?: 0L } }
 }

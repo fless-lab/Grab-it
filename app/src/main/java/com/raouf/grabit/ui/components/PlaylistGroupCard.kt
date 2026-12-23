@@ -8,118 +8,51 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.PlaylistPlay
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import coil.compose.AsyncImage
 import com.raouf.grabit.ui.home.DownloadItem
 
 @Composable
-fun PlaylistGroupCard(
-    group: DownloadItem.PlaylistGroup,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
+fun PlaylistGroupCard(group: DownloadItem.PlaylistGroup, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val done = group.isAllCompleted
     Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.surface)
+        modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+            .background(if (done) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.surface)
             .clickable(onClick = onClick)
-            .padding(12.dp),
+            .padding(start = if (done) 0.dp else 12.dp, top = if (done) 6.dp else 12.dp, bottom = if (done) 6.dp else 12.dp, end = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Thumbnail with playlist icon overlay
-        Box(
-            modifier = Modifier
-                .size(56.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (group.thumbnail != null) {
-                AsyncImage(
-                    model = group.thumbnail,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.matchParentSize(),
-                )
-            }
-            // Playlist badge
+        // A second sheet behind the picture: there are several files in there
+        Box(Modifier.padding(top = 5.dp)) {
             Box(
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .background(
-                        MaterialTheme.colorScheme.primary.copy(alpha = 0.85f),
-                        RoundedCornerShape(topStart = 6.dp),
-                    )
-                    .padding(2.dp),
-            ) {
-                Icon(
-                    Icons.Rounded.PlaylistPlay,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimary,
-                    modifier = Modifier.size(14.dp),
-                )
-            }
-        }
-
-        Spacer(Modifier.width(12.dp))
-
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = group.title,
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onBackground,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
+                Modifier.offset(x = 7.dp, y = (-5).dp).size(98.dp, 30.dp).clip(RoundedCornerShape(10.dp))
+                    .background(MaterialTheme.colorScheme.outline),
             )
+            GrabThumbnail(group.thumbnail, group.downloads.all { it.isAudioOnly }, arrived = if (done) null else group.overallProgress)
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(group.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(2.dp))
             Text(
-                text = "${group.completedCount}/${group.totalCount} videos" +
-                        if (group.activeCount > 0) " \u00B7 ${group.activeCount} active" else "",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-
-            // Progress bar if not all completed
-            if (!group.isAllCompleted && group.overallProgress > 0f) {
-                Spacer(Modifier.height(6.dp))
-                LinearProgressIndicator(
-                    progress = { group.overallProgress },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(3.dp)
-                        .clip(RoundedCornerShape(1.5.dp)),
-                    color = MaterialTheme.colorScheme.primary,
-                    trackColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f),
-                )
-            }
-        }
-
-        Spacer(Modifier.width(8.dp))
-
-        // Completion badge
-        if (group.isAllCompleted) {
-            Text(
-                text = "\u2713",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.primary,
+                if (done) "${group.totalCount} files" else "${group.completedCount} of ${group.totalCount} files here",
+                style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

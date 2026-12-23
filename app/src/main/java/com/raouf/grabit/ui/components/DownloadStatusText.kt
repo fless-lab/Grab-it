@@ -32,7 +32,7 @@ fun statusLine(download: Download, live: LiveProgress?, now: Long): StatusLine {
                 live?.speedBytesPerSec?.takeIf { it > 0 }?.let { "${formatBytes(it)}/s" },
             )
             StatusLine(
-                parts.joinToString(" · "), StatusTone.ACTIVE,
+                parts.joinToString(" at "), StatusTone.ACTIVE,
                 trailing = live?.etaSeconds?.takeIf { it > 0 }?.let { "${formatDuration(it)} left" },
                 fraction = if (total != null || fraction > 0f) fraction else UNKNOWN_FRACTION,
             )

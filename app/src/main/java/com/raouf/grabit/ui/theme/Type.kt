@@ -5,98 +5,39 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 import com.raouf.grabit.R
 
-val InterFont = FontFamily(
-    Font(R.font.inter_regular, FontWeight.Normal),
-    Font(R.font.inter_medium, FontWeight.Medium),
-    Font(R.font.inter_semibold, FontWeight.SemiBold),
-    Font(R.font.inter_bold, FontWeight.Bold),
+/** Names of screens and sections. */
+val DisplayFont = FontFamily(Font(R.font.redhat_display_bold, FontWeight.Bold), Font(R.font.redhat_display_extrabold, FontWeight.ExtraBold))
+
+val TextFont = FontFamily(
+    Font(R.font.redhat_text_regular, FontWeight.Normal), Font(R.font.redhat_text_medium, FontWeight.Medium),
+    Font(R.font.redhat_text_semibold, FontWeight.SemiBold), Font(R.font.redhat_text_bold, FontWeight.Bold),
 )
 
-val SpaceMonoFont = FontFamily(
-    Font(R.font.spacemono_regular, FontWeight.Normal),
-    Font(R.font.spacemono_bold, FontWeight.Bold),
+val SpaceMonoFont = FontFamily(Font(R.font.spacemono_regular, FontWeight.Normal), Font(R.font.spacemono_bold, FontWeight.Bold))
+
+private fun display(size: Int, line: Int, spacing: Double, weight: FontWeight = FontWeight.Bold) =
+    TextStyle(fontFamily = DisplayFont, fontWeight = weight, fontSize = size.sp, lineHeight = line.sp, letterSpacing = spacing.sp)
+
+/** Figures all have the same width, so that a changing speed or percentage does not make the line dance. */
+private fun text(size: Int, line: Int, weight: FontWeight, spacing: TextUnit = 0.sp) = TextStyle(
+    fontFamily = TextFont, fontWeight = weight, fontSize = size.sp, lineHeight = line.sp, letterSpacing = spacing, fontFeatureSettings = "tnum",
 )
 
 val GrabitTypography = Typography(
-    // Large hero text
-    headlineLarge = TextStyle(
-        fontFamily = InterFont,
-        fontWeight = FontWeight.Bold,
-        fontSize = 28.sp,
-        lineHeight = 34.sp,
-        letterSpacing = (-0.5).sp,
-    ),
-    // Screen titles
-    headlineMedium = TextStyle(
-        fontFamily = InterFont,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 22.sp,
-        lineHeight = 28.sp,
-        letterSpacing = (-0.3).sp,
-    ),
-    // Section headers
-    titleLarge = TextStyle(
-        fontFamily = InterFont,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 18.sp,
-        lineHeight = 24.sp,
-    ),
-    // Card titles
-    titleMedium = TextStyle(
-        fontFamily = InterFont,
-        fontWeight = FontWeight.Medium,
-        fontSize = 15.sp,
-        lineHeight = 20.sp,
-    ),
-    // Small labels
-    titleSmall = TextStyle(
-        fontFamily = InterFont,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 12.sp,
-        lineHeight = 16.sp,
-        letterSpacing = 0.5.sp,
-    ),
-    // Body text
-    bodyLarge = TextStyle(
-        fontFamily = InterFont,
-        fontWeight = FontWeight.Normal,
-        fontSize = 15.sp,
-        lineHeight = 22.sp,
-    ),
-    bodyMedium = TextStyle(
-        fontFamily = InterFont,
-        fontWeight = FontWeight.Normal,
-        fontSize = 13.sp,
-        lineHeight = 18.sp,
-    ),
-    bodySmall = TextStyle(
-        fontFamily = InterFont,
-        fontWeight = FontWeight.Normal,
-        fontSize = 12.sp,
-        lineHeight = 17.sp,
-    ),
-    // Labels (stats, progress, file sizes)
-    labelLarge = TextStyle(
-        fontFamily = InterFont,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 13.sp,
-        lineHeight = 18.sp,
-    ),
-    labelMedium = TextStyle(
-        fontFamily = InterFont,
-        fontWeight = FontWeight.Medium,
-        fontSize = 12.sp,
-        lineHeight = 16.sp,
-        letterSpacing = 0.2.sp,
-    ),
-    labelSmall = TextStyle(
-        fontFamily = InterFont,
-        fontWeight = FontWeight.Medium,
-        fontSize = 11.sp,
-        lineHeight = 14.sp,
-        letterSpacing = 0.3.sp,
-    ),
+    headlineLarge = display(32, 38, -0.6, FontWeight.ExtraBold),
+    headlineMedium = display(26, 32, -0.4, FontWeight.ExtraBold),
+    headlineSmall = display(22, 28, -0.2),
+    titleLarge = display(20, 26, -0.1),
+    titleMedium = text(15, 20, FontWeight.SemiBold),
+    titleSmall = text(14, 19, FontWeight.SemiBold),
+    bodyLarge = text(16, 24, FontWeight.Normal),
+    bodyMedium = text(14, 20, FontWeight.Normal),
+    bodySmall = text(13, 18, FontWeight.Normal),
+    labelLarge = text(14, 19, FontWeight.SemiBold),
+    labelMedium = text(13, 17, FontWeight.Medium),
+    labelSmall = text(12, 16, FontWeight.Medium),
 )

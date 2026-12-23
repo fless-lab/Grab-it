@@ -1,6 +1,5 @@
 package com.raouf.grabit.ui.components
 
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -17,7 +16,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
-import androidx.compose.material.icons.rounded.AudioFile
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Download
@@ -30,7 +28,6 @@ import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material.icons.rounded.VideoFile
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -53,17 +50,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import coil.compose.AsyncImage
 import com.raouf.grabit.domain.model.Download
 import com.raouf.grabit.domain.model.DownloadStatus
 import com.raouf.grabit.engine.model.LiveProgress
 import com.raouf.grabit.engine.model.WaitReason
-import com.raouf.grabit.ui.theme.StatusWarning
+import com.raouf.grabit.ui.lists.AddToListSheet
+import com.raouf.grabit.ui.theme.warning
+import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 
 /** A download with its live progress, menu, delete confirmation and details. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -79,6 +76,7 @@ fun DownloadListItem(
     val live by remember(download.id) { actions.progressOf(download.id) }.collectAsStateWithLifecycle(null)
     var confirmDelete by rememberSaveable(download.id) { mutableStateOf(false) }
     var showDetails by rememberSaveable(download.id) { mutableStateOf(false) }
+    var addToList by rememberSaveable(download.id) { mutableStateOf(false) }
     val completed = download.status == DownloadStatus.COMPLETED
 
     // Swiping only asks: deleting always goes through the dialog.
@@ -121,6 +119,7 @@ fun DownloadListItem(
                     Item(Icons.AutoMirrored.Rounded.OpenInNew, "Open with") { openWith(context, download) }
                     Item(Icons.Rounded.FolderOpen, "Open folder") { openFolder(context, download) }
                 }
+                if (!download.isHidden) Item(Icons.AutoMirrored.Rounded.PlaylistAdd, "Add to a list") { addToList = true }
                 if (download.isHidden) {
                     Item(Icons.Rounded.LockOpen, "Take out of Safe Zone") { actions.unhide(download.id) }
                 } else if (completed) {
@@ -146,6 +145,7 @@ fun DownloadListItem(
             onDismiss = { confirmDelete = false },
         )
     }
+    if (addToList) AddToListSheet(download, onDismiss = { addToList = false })
     if (showDetails) DownloadDetailsSheet(download, actions::log) { showDetails = false }
 }
 
@@ -190,17 +190,18 @@ private fun DownloadCard(
     var menuOpen by remember { mutableStateOf(false) }
     val status = statusLine(download, live, System.currentTimeMillis())
     val action = mainActionOf(download)
+    val finished = download.status == DownloadStatus.COMPLETED
 
     Row(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.surface)
+            .background(if (finished) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.surface)
             .combinedClickable(onClick = onClick, onLongClick = { menuOpen = true })
-            .padding(start = 12.dp, top = 12.dp, bottom = 12.dp),
+            .padding(start = if (finished) 0.dp else 12.dp, top = if (finished) 6.dp else 12.dp, bottom = if (finished) 6.dp else 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Thumbnail(download)
+        GrabThumbnail(download.thumbnail, download.isAudioOnly, arrived = if (finished) null else (status.fraction ?: download.progress))
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(
@@ -212,14 +213,14 @@ private fun DownloadCard(
             )
             Spacer(Modifier.height(2.dp))
             Text(
-                listOf(download.source.displayName, download.quality).filter { it.isNotBlank() }.joinToString(" · "),
+                listOf(download.source.displayName, download.quality).filter { it.isNotBlank() }.joinToString(", "),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
             )
-            status.fraction?.let { fraction ->
+            if (status.fraction == UNKNOWN_FRACTION) {
                 Spacer(Modifier.height(8.dp))
-                ProgressBar(fraction, status.tone)
+                BusyBar()
             }
             Spacer(Modifier.height(4.dp))
             Row {
@@ -248,43 +249,16 @@ private fun DownloadCard(
     }
 }
 
+/** Only while the size is still unknown: the picture says the rest. */
 @Composable
-private fun Thumbnail(download: Download) {
-    Box(
-        Modifier
-            .size(width = 88.dp, height = 56.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            if (download.isAudioOnly) Icons.Rounded.AudioFile else Icons.Rounded.VideoFile,
-            null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        if (download.thumbnail != null) {
-            AsyncImage(download.thumbnail, null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
-        }
-    }
-}
-
-@Composable
-private fun ProgressBar(fraction: Float, tone: StatusTone) {
-    val modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp))
-    val color = if (tone == StatusTone.ACTIVE) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-    val track = MaterialTheme.colorScheme.outline
-    if (fraction == UNKNOWN_FRACTION) {
-        LinearProgressIndicator(modifier, color, track)
-    } else {
-        val animated by animateFloatAsState(fraction, label = "progress")
-        LinearProgressIndicator({ animated }, modifier, color, track, gapSize = 0.dp, drawStopIndicator = {})
-    }
-}
+private fun BusyBar() = LinearProgressIndicator(
+    Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)), MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.outlineVariant,
+)
 
 @Composable
 private fun colorOf(tone: StatusTone): Color = when (tone) {
     StatusTone.NEUTRAL -> MaterialTheme.colorScheme.onSurfaceVariant
     StatusTone.ACTIVE -> MaterialTheme.colorScheme.primary
-    StatusTone.WARNING -> StatusWarning
+    StatusTone.WARNING -> MaterialTheme.colorScheme.warning
     StatusTone.ERROR -> MaterialTheme.colorScheme.error
 }

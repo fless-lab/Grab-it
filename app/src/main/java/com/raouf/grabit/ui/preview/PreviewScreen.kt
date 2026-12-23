@@ -72,7 +72,7 @@ fun PreviewScreen(
             .background(MaterialTheme.colorScheme.background),
     ) {
         TopAppBar(
-            title = { Text("Preview", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onBackground) },
+            title = { Text("Download", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onBackground) },
             navigationIcon = {
                 IconButton(onClick = onBack) {
                     Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back")
@@ -105,7 +105,7 @@ fun PreviewScreen(
                         )
                         Spacer(Modifier.height(12.dp))
                         Text(
-                            "Extracting video info...",
+                            "Looking at the page",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -208,11 +208,11 @@ fun PreviewScreen(
                     Spacer(Modifier.height(4.dp))
                     val meta = buildString {
                         append(info.source.displayName)
-                        if (info.uploader != null) append(" \u00B7 ${info.uploader}")
+                        if (info.uploader != null) append(", ${info.uploader}")
                         if (info.duration != null) {
                             val m = info.duration / 60
                             val s = info.duration % 60
-                            append(" \u00B7 ${m}:${s.toString().padStart(2, '0')}")
+                            append(", ${m}:${s.toString().padStart(2, '0')}")
                         }
                     }
                     Text(
@@ -229,9 +229,8 @@ fun PreviewScreen(
 
                     if (videoFormats.isNotEmpty()) {
                         Text(
-                            text = "VIDEO",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            text = "Video",
+                            style = MaterialTheme.typography.titleMedium,
                         )
                         Spacer(Modifier.height(8.dp))
                         FlowRow(
@@ -251,9 +250,8 @@ fun PreviewScreen(
                     if (audioFormats.isNotEmpty()) {
                         Spacer(Modifier.height(16.dp))
                         Text(
-                            text = "AUDIO",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            text = "Sound only",
+                            style = MaterialTheme.typography.titleMedium,
                         )
                         Spacer(Modifier.height(8.dp))
                         FlowRow(
@@ -380,7 +378,7 @@ fun PreviewScreen(
                             shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = MaterialTheme.colorScheme.primary,
-                                contentColor = MaterialTheme.colorScheme.background,
+                                contentColor = MaterialTheme.colorScheme.onPrimary,
                             ),
                         ) {
                             Icon(
@@ -410,7 +408,7 @@ private fun FormatChip(
     val label = buildString {
         append(format.quality)
         if (format.filesize != null && format.filesize > 0) {
-            append(" \u00B7 ")
+            append("  ")
             append(formatFileSize(format.filesize))
         }
     }
@@ -431,7 +429,7 @@ private fun FormatChip(
         Text(
             text = label,
             style = MaterialTheme.typography.labelLarge,
-            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
         )
     }
 }

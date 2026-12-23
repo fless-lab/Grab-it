@@ -84,7 +84,6 @@ import com.raouf.grabit.ui.theme.SourceFacebook
 import com.raouf.grabit.ui.theme.SourceInstagram
 import com.raouf.grabit.ui.theme.SourceTiktok
 import com.raouf.grabit.ui.theme.SourceTwitter
-import com.raouf.grabit.ui.theme.SourceYoutube
 import org.json.JSONArray
 import org.json.JSONException
 
@@ -103,7 +102,7 @@ private val SoundCloudOrange = Color(0xFFFF5500)
 private val RedditOrange = Color(0xFFFF4500)
 
 private val quickLinks = listOf(
-    QuickLink("YouTube", "https://m.youtube.com", SourceYoutube, "youtube.com"),
+    QuickLink("YouTube", "https://m.youtube.com", Color(0xFFFF0033), "youtube.com"),
     QuickLink("Instagram", "https://www.instagram.com", SourceInstagram, "instagram.com"),
     QuickLink("TikTok", "https://www.tiktok.com", SourceTiktok, "tiktok.com"),
     QuickLink("Facebook", "https://m.facebook.com", SourceFacebook, "facebook.com"),

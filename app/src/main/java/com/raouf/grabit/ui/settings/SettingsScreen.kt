@@ -1,410 +1,198 @@
 package com.raouf.grabit.ui.settings
 
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Environment
+import android.os.StatFs
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Coffee
-import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Remove
-import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.raouf.grabit.BuildConfig
+import com.raouf.grabit.ui.formatBytes
+import com.raouf.grabit.ui.theme.ThemeMode
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(
-    onBack: () -> Unit,
-    viewModel: SettingsViewModel = hiltViewModel(),
-) {
-    val darkTheme by viewModel.darkTheme.collectAsStateWithLifecycle()
-    val quickMode by viewModel.quickMode.collectAsStateWithLifecycle()
-    val autoSubfolder by viewModel.autoSubfolder.collectAsStateWithLifecycle()
-    val clipboardMonitor by viewModel.clipboardMonitor.collectAsStateWithLifecycle()
-    val downloadDir by viewModel.downloadDir.collectAsStateWithLifecycle()
-    val appLock by viewModel.appLock.collectAsStateWithLifecycle()
-    val hideFromGallery by viewModel.hideFromGallery.collectAsStateWithLifecycle()
-    val autoUpdate by viewModel.autoUpdate.collectAsStateWithLifecycle()
-    val wifiOnly by viewModel.wifiOnly.collectAsStateWithLifecycle()
-    val totalDownloads by viewModel.totalDownloads.collectAsStateWithLifecycle()
-    val totalBytes by viewModel.totalBytes.collectAsStateWithLifecycle()
-
+fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
     val context = LocalContext.current
-
-    val dirPicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocumentTree(),
-    ) { uri: Uri? ->
+    val folder by viewModel.downloadDir.collectAsStateWithLifecycle()
+    val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
         uri?.let {
-            // Persist permission
-            context.contentResolver.takePersistableUriPermission(
-                it,
-                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
-            )
+            context.contentResolver.takePersistableUriPermission(it, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
             viewModel.setDownloadDir(it.toString())
         }
     }
 
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
+        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding()
+            .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
     ) {
-        TopAppBar(
-            title = { Text("Settings", style = MaterialTheme.typography.titleLarge) },
-            navigationIcon = {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back")
-                }
-            },
-            colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = MaterialTheme.colorScheme.background,
-            ),
-        )
+        Text("Settings", Modifier.padding(top = 14.dp, bottom = 16.dp).semantics { heading() }, style = MaterialTheme.typography.headlineLarge)
 
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp),
-        ) {
-            // Download folder
-            SectionLabel("STORAGE")
-            Spacer(Modifier.height(8.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    Icons.Rounded.Folder,
-                    null,
-                    tint = MaterialTheme.colorScheme.primary,
-                )
-                Spacer(Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("Download folder", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
-                    Text(
-                        text = if (downloadDir != null) {
-                            Uri.parse(downloadDir).lastPathSegment ?: "Selected"
-                        } else "Download/Grabit",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                TextButton(onClick = { dirPicker.launch(null) }) {
-                    Text("Change", color = MaterialTheme.colorScheme.primary)
-                }
+        Storage(viewModel)
+
+        Group("Downloads") {
+            Line("Folder", folder?.let { Uri.parse(it).lastPathSegment?.substringAfter(':') } ?: "Download/Grabit", { pickFolder.launch(null) }) {
+                Text("Change", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
             }
-
-            Spacer(Modifier.height(24.dp))
-
-            // Behavior
-            SectionLabel("BEHAVIOR")
-            Spacer(Modifier.height(8.dp))
-
-            SettingToggle(
-                title = "Quick mode",
-                subtitle = "Download immediately in best quality, skip preview",
-                checked = quickMode,
-                onCheckedChange = viewModel::setQuickMode,
-            )
-
-            SettingToggle(
-                title = "Auto subfolders",
-                subtitle = "Organize downloads by source (YouTube, Facebook...)",
-                checked = autoSubfolder,
-                onCheckedChange = viewModel::setAutoSubfolder,
-            )
-
-            SettingToggle(
-                title = "Clipboard monitor",
-                subtitle = "Detect video links when you copy them",
-                checked = clipboardMonitor,
-                onCheckedChange = viewModel::setClipboardMonitor,
-            )
-
-            SettingToggle(
-                title = "Auto-update",
-                subtitle = "Automatically download and install new versions",
-                checked = autoUpdate,
-                onCheckedChange = viewModel::setAutoUpdate,
-            )
-
-            SettingToggle(
-                title = "Wi-Fi only",
-                subtitle = "Never use mobile data. Downloads wait for Wi-Fi.",
-                checked = wifiOnly,
-                onCheckedChange = viewModel::setWifiOnly,
-            )
-
-            val maxConcurrent by viewModel.maxConcurrent.collectAsStateWithLifecycle()
-            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Downloads at the same time", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
-                    Text("Others wait in the queue", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                IconButton(onClick = { viewModel.setMaxConcurrent(maxConcurrent - 1) }, enabled = maxConcurrent > 1) {
-                    Icon(Icons.Rounded.Remove, "Fewer")
-                }
-                Text("$maxConcurrent", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onBackground)
-                IconButton(onClick = { viewModel.setMaxConcurrent(maxConcurrent + 1) }, enabled = maxConcurrent < 5) {
-                    Icon(Icons.Rounded.Add, "More")
-                }
+            Toggle("A folder for each site", "YouTube, Facebook and the others apart", viewModel.autoSubfolder.collectAsStateWithLifecycle().value, viewModel::setAutoSubfolder)
+            Toggle("Wi-Fi only", "Mobile data is never used. Downloads wait for Wi-Fi.", viewModel.wifiOnly.collectAsStateWithLifecycle().value, viewModel::setWifiOnly)
+            val together by viewModel.maxConcurrent.collectAsStateWithLifecycle()
+            Line("At the same time", "The others wait for their turn") {
+                IconButton({ viewModel.setMaxConcurrent(together - 1) }, enabled = together > 1) { Icon(Icons.Rounded.Remove, "Fewer") }
+                Text("$together", style = MaterialTheme.typography.titleLarge)
+                IconButton({ viewModel.setMaxConcurrent(together + 1) }, enabled = together < 5) { Icon(Icons.Rounded.Add, "More") }
             }
-
-            val maxQuality by viewModel.maxQuality.collectAsStateWithLifecycle()
-            SettingToggle(
-                title = "Maximum quality",
-                subtitle = "Prefer newer video formats. Some players and TVs can't read them.",
-                checked = maxQuality,
-                onCheckedChange = viewModel::setMaxQuality,
-            )
-
-            Spacer(Modifier.height(24.dp))
-
-            // Appearance
-            SectionLabel("APPEARANCE")
-            Spacer(Modifier.height(8.dp))
-
-            SettingToggle(
-                title = "Dark mode",
-                subtitle = "Use dark theme",
-                checked = darkTheme,
-                onCheckedChange = viewModel::setDarkTheme,
-            )
-
-            Spacer(Modifier.height(24.dp))
-
-            // Security
-            SectionLabel("SECURITY")
-            Spacer(Modifier.height(8.dp))
-
-            SettingToggle(
-                title = "App lock",
-                subtitle = "Require biometric or PIN to open the app",
-                checked = appLock,
-                onCheckedChange = viewModel::setAppLock,
-            )
-
-            SettingToggle(
-                title = "Hide from gallery",
-                subtitle = if (downloadDir != null) "Keep downloads out of gallery apps"
-                else "Only works with a folder you choose under Storage",
-                checked = hideFromGallery,
-                onCheckedChange = viewModel::setHideFromGallery,
-            )
-
-            Spacer(Modifier.height(24.dp))
-
-            // Support
-            SectionLabel("SUPPORT")
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = "Grab'it is 100% free, no ads, no limits. If you find it useful, you can support its development.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-            )
-            Spacer(Modifier.height(8.dp))
-
-            SettingLink(
-                icon = Icons.Rounded.Coffee,
-                title = "Buy me a coffee",
-                subtitle = "Support development on Ko-fi",
-                onClick = {
-                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://ko-fi.com/abdouraoufatarmla"))
-                    context.startActivity(intent)
-                },
-            )
-
-            SettingLink(
-                icon = Icons.Rounded.Star,
-                title = "Star on GitHub",
-                subtitle = "Help others discover Grab'it",
-                onClick = {
-                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/fless-lab/Grab-it"))
-                    context.startActivity(intent)
-                },
-            )
-
-            Spacer(Modifier.height(24.dp))
-
-            // Stats
-            SectionLabel("STATISTICS")
-            Spacer(Modifier.height(8.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-            ) {
-                StatItem("Downloads", "$totalDownloads")
-                StatItem("Storage", formatSize(totalBytes))
-            }
-
-            Spacer(Modifier.height(24.dp))
-
-            // About
-            SectionLabel("ABOUT")
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = "Grab'it v${com.raouf.grabit.BuildConfig.VERSION_NAME}",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            val engineVersion by viewModel.engineVersion.collectAsStateWithLifecycle()
-            val engineUpdate by viewModel.engineUpdate.collectAsStateWithLifecycle()
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        "Download engine: ${engineVersion ?: "not ready"}",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Text(
-                        engineUpdate ?: "yt-dlp, kept up to date automatically",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                TextButton(onClick = viewModel::updateEngine) { Text("Update now") }
-            }
-
-            Spacer(Modifier.height(32.dp))
         }
+
+        Group("Quality") {
+            Toggle("Skip the choice", "A shared link downloads at once, in the best quality", viewModel.quickMode.collectAsStateWithLifecycle().value, viewModel::setQuickMode)
+            Toggle("Newest video formats", "Sharper for the same size, but some TVs can't play them", viewModel.maxQuality.collectAsStateWithLifecycle().value, viewModel::setMaxQuality)
+        }
+
+        Group("Player and browser") {
+            Toggle("Keep videos playing", "The sound goes on when the screen is off. Music always does.", viewModel.background.collectAsStateWithLifecycle().value, viewModel::setBackground)
+            Toggle("Stay signed in to sites", "History is never kept, whatever you choose here", viewModel.staySignedIn.collectAsStateWithLifecycle().value, viewModel::setStaySignedIn)
+            Toggle("Notice copied links", "Offers to download the video link you just copied", viewModel.clipboardMonitor.collectAsStateWithLifecycle().value, viewModel::setClipboardMonitor)
+        }
+
+        Group("Look") {
+            val mode by viewModel.themeMode.collectAsStateWithLifecycle()
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(16.dp)) {
+                ThemeMode.entries.forEachIndexed { index, it ->
+                    SegmentedButton(
+                        it == mode, { viewModel.setThemeMode(it) }, SegmentedButtonDefaults.itemShape(index, ThemeMode.entries.size), icon = {},
+                    ) { Text(it.label, style = MaterialTheme.typography.labelMedium, maxLines = 1) }
+                }
+            }
+        }
+
+        Group("Privacy") {
+            Toggle("Lock Grab'it", "Asks for your fingerprint or your phone's code", viewModel.appLock.collectAsStateWithLifecycle().value, viewModel::setAppLock)
+            Toggle(
+                "Keep out of the gallery", if (folder != null) "Gallery apps don't see your downloads" else "Choose your own folder first, under Downloads",
+                viewModel.hideFromGallery.collectAsStateWithLifecycle().value, viewModel::setHideFromGallery, enabled = folder != null,
+            )
+        }
+
+        Group("About") {
+            val engine by viewModel.engineVersion.collectAsStateWithLifecycle()
+            val update by viewModel.engineUpdate.collectAsStateWithLifecycle()
+            Line("Site support", update ?: engine?.let { "Version $it, kept up to date by itself" } ?: "Not ready", viewModel::updateEngine) {
+                Text("Update", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+            }
+            Toggle("Update Grab'it by itself", "Version ${BuildConfig.VERSION_NAME}", viewModel.autoUpdate.collectAsStateWithLifecycle().value, viewModel::setAutoUpdate)
+            Line("Buy me a coffee", "Grab'it is free, without ads or limits", { context.open("https://ko-fi.com/abdouraoufatarmla") })
+            Line("Star it on GitHub", "Helps others find it", { context.open("https://github.com/fless-lab/Grab-it") })
+        }
+        Spacer(Modifier.height(24.dp))
     }
 }
 
-@Composable
-private fun SectionLabel(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(vertical = 4.dp),
-    )
-}
+private fun Context.open(url: String) = startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
 
+/** How the phone's storage is shared: Grab'it's files, everything else, and what is left. */
 @Composable
-private fun SettingLink(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    title: String,
-    subtitle: String,
-    onClick: () -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            icon,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(22.dp),
-        )
-        Spacer(Modifier.width(12.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+private fun Storage(viewModel: SettingsViewModel) {
+    val ours by viewModel.totalBytes.collectAsStateWithLifecycle()
+    val files by viewModel.totalDownloads.collectAsStateWithLifecycle()
+    val space by produceState<Pair<Long, Long>?>(null) {
+        value = withContext(Dispatchers.IO) { runCatching { StatFs(Environment.getExternalStorageDirectory().path).run { totalBytes to availableBytes } }.getOrNull() }
     }
-}
-
-@Composable
-private fun SettingToggle(
-    title: String,
-    subtitle: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                title,
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onBackground,
-            )
-            Text(
-                subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+    val (total, free) = space ?: return
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("${formatBytes(free)} free", style = MaterialTheme.typography.headlineSmall)
+        Row(Modifier.fillMaxWidth().height(14.dp).clip(RoundedCornerShape(7.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
+            val mine = (ours.toFloat() / total).coerceIn(0f, 1f)
+            val others = ((total - free - ours).toFloat() / total).coerceIn(0f, 1f - mine)
+            if (mine > 0f) Box(Modifier.weight(mine.coerceAtLeast(0.01f)).fillMaxHeight().background(MaterialTheme.colorScheme.primary))
+            if (others > 0f) Box(Modifier.weight(others).fillMaxHeight().background(MaterialTheme.colorScheme.outline))
+            val left = 1f - mine - others
+            if (left > 0f) Spacer(Modifier.weight(left))
         }
-        Spacer(Modifier.width(12.dp))
-        Switch(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-            colors = SwitchDefaults.colors(
-                checkedTrackColor = MaterialTheme.colorScheme.primary,
-                checkedThumbColor = Color.White,
-                uncheckedTrackColor = MaterialTheme.colorScheme.outline,
-                uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                uncheckedBorderColor = MaterialTheme.colorScheme.outline,
-            ),
-        )
-    }
-}
-
-@Composable
-private fun StatItem(label: String, value: String) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
-            value,
-            style = MaterialTheme.typography.titleLarge,
-            color = MaterialTheme.colorScheme.primary,
-        )
-        Text(
-            label,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            if (files == 0) "Nothing downloaded yet" else "Grab'it uses ${formatBytes(ours)} for $files ${if (files == 1) "file" else "files"}",
+            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
 
-private fun formatSize(bytes: Long): String {
-    if (bytes < 1024) return "$bytes B"
-    val kb = bytes / 1024.0
-    if (kb < 1024) return "%.1f KB".format(kb)
-    val mb = kb / 1024.0
-    if (mb < 1024) return "%.1f MB".format(mb)
-    val gb = mb / 1024.0
-    return "%.2f GB".format(gb)
+@Composable
+private fun Group(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Text(title, Modifier.padding(top = 28.dp, bottom = 10.dp).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surface), content = content)
+}
+
+@Composable
+private fun Words(title: String, detail: String, modifier: Modifier) = Column(modifier) {
+    Text(title, style = MaterialTheme.typography.titleMedium)
+    Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+@Composable
+private fun Line(title: String, detail: String, onClick: (() -> Unit)? = null, end: @Composable () -> Unit = {}) = Row(
+    Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).heightIn(min = 64.dp).padding(16.dp, 10.dp),
+    verticalAlignment = Alignment.CenterVertically,
+) {
+    Words(title, detail, Modifier.weight(1f))
+    Spacer(Modifier.width(12.dp))
+    end()
+}
+
+@Composable
+private fun Toggle(title: String, detail: String, on: Boolean, onChange: (Boolean) -> Unit, enabled: Boolean = true) = Row(
+    Modifier.fillMaxWidth().toggleable(on, enabled, Role.Switch, onChange).heightIn(min = 64.dp).padding(16.dp, 10.dp),
+    verticalAlignment = Alignment.CenterVertically,
+) {
+    Words(title, detail, Modifier.weight(1f))
+    Spacer(Modifier.width(12.dp))
+    Switch(on, onCheckedChange = null, enabled = enabled)
 }

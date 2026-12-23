@@ -61,6 +61,7 @@ internal fun SoundAndPlaybackSheet(state: PlayerExtrasState, onDismiss: () -> Un
                 enabled = boost.available, valueRange = 1f..MAX_BOOST,
             )
             Note(if (boost.available) "Very loud sound can distort and tire your ears." else "This phone doesn't allow boosting the sound.")
+            Toggle("Keep playing in the background", state.background, state.onBackground)
             Title("Stop playing after")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SLEEP_MINUTES.forEach { minutes ->
@@ -141,6 +142,7 @@ internal class PlayerExtrasState(
     val shuffle: Boolean,
     val repeat: Int,
     val sleepMinutes: Int,
+    val background: Boolean,
     val onPick: (Int) -> Unit,
     val onNext: () -> Unit,
     val onPrevious: () -> Unit,
@@ -148,4 +150,5 @@ internal class PlayerExtrasState(
     val onShuffle: (Boolean) -> Unit,
     val onRepeat: (Int) -> Unit,
     val onSleep: (Int) -> Unit,
+    val onBackground: (Boolean) -> Unit,
 )

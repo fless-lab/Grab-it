@@ -26,3 +26,10 @@ val MIGRATION_6_7 = object : Migration(6, 7) {
         db.execSQL("ALTER TABLE downloads ADD COLUMN referer TEXT")
     }
 }
+
+val MIGRATION_7_8 = object : Migration(7, 8) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS `play_lists` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `createdAt` INTEGER NOT NULL)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS `play_list_items` (`listId` INTEGER NOT NULL, `downloadId` INTEGER NOT NULL, `position` INTEGER NOT NULL, PRIMARY KEY(`listId`, `downloadId`))")
+    }
+}

@@ -1,6 +1,7 @@
 package com.raouf.grabit.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -11,9 +12,10 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ContentPaste
-import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.ArrowDownward
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -25,79 +27,42 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.raouf.grabit.domain.model.linkIn
 
+/** One field for both: a link opens its preview, words search for videos. Empty, its button pastes and goes. */
 @Composable
-fun UrlInputBar(
-    url: String,
-    onUrlChange: (String) -> Unit,
-    onSubmit: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
+fun UrlInputBar(url: String, onUrlChange: (String) -> Unit, onSubmit: (String) -> Unit, modifier: Modifier = Modifier) {
     val clipboard = LocalClipboardManager.current
-    val isLink = url.isBlank() || linkIn(url) != null
-
+    val colors = MaterialTheme.colorScheme
     Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(48.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.surface)
-            .padding(horizontal = 4.dp),
+        modifier.fillMaxWidth().height(60.dp).clip(RoundedCornerShape(18.dp)).background(colors.surface).padding(start = 18.dp, end = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Paste button
-        IconButton(
-            onClick = {
-                clipboard.getText()?.text?.let { onUrlChange(it) }
-            },
-            modifier = Modifier.size(40.dp),
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.ContentPaste,
-                contentDescription = "Paste",
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(18.dp),
-            )
-        }
-
-        // URL input
         BasicTextField(
-            value = url,
-            onValueChange = onUrlChange,
-            modifier = Modifier.weight(1f),
-            singleLine = true,
-            textStyle = MaterialTheme.typography.bodyMedium.copy(
-                color = MaterialTheme.colorScheme.onSurface,
-            ),
-            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
-            keyboardActions = KeyboardActions(onGo = { onSubmit() }),
+            url, onUrlChange, Modifier.weight(1f), singleLine = true,
+            textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurface), cursorBrush = SolidColor(colors.primary),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, imeAction = ImeAction.Go),
+            keyboardActions = KeyboardActions(onGo = { onSubmit(url) }),
             decorationBox = { inner ->
-                if (url.isBlank()) {
-                    Text(
-                        text = "Paste a link or search",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                    )
+                Box(contentAlignment = Alignment.CenterStart) {
+                    if (url.isEmpty()) Text("Paste a link or search", style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
+                    inner()
                 }
-                inner()
             },
         )
-
-        // Go button
-        IconButton(
-            onClick = onSubmit,
-            enabled = url.isNotBlank(),
-            modifier = Modifier.size(40.dp),
+        if (url.isNotEmpty()) IconButton({ onUrlChange("") }) { Icon(Icons.Rounded.Close, "Clear", tint = colors.onSurfaceVariant) }
+        Button(
+            onClick = {
+                if (url.isNotBlank()) onSubmit(url)
+                else clipboard.getText()?.text?.trim()?.takeIf { it.isNotEmpty() }?.let { if (linkIn(it) != null) onSubmit(it) else onUrlChange(it) }
+            },
+            modifier = Modifier.height(48.dp), shape = RoundedCornerShape(14.dp),
         ) {
-            Icon(
-                imageVector = if (isLink) Icons.Rounded.Download else Icons.Rounded.Search,
-                contentDescription = if (isLink) "Download" else "Search videos",
-                tint = if (url.isNotBlank()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f),
-                modifier = Modifier.size(20.dp),
-            )
+            if (url.isBlank()) Text("Paste", style = MaterialTheme.typography.labelLarge)
+            else if (linkIn(url) != null) Icon(Icons.Rounded.ArrowDownward, "Download", Modifier.size(22.dp))
+            else Icon(Icons.Rounded.Search, "Search videos", Modifier.size(22.dp))
         }
     }
 }

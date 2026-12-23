@@ -1,0 +1,221 @@
+package com.raouf.grabit.ui.lists
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AudioFile
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.VideoFile
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil.compose.AsyncImage
+import com.raouf.grabit.data.db.PlayListSummary
+import com.raouf.grabit.domain.model.Download
+import com.raouf.grabit.domain.model.DownloadStatus
+
+private const val MAX_NAME = 60
+
+private fun filesLabel(count: Int) = if (count == 1) "1 file" else "$count files"
+
+@Composable
+fun ListsScreen(onOpen: (Long) -> Unit, viewModel: ListsViewModel = hiltViewModel()) {
+    val lists = viewModel.lists.collectAsStateWithLifecycle().value ?: return
+    var naming by rememberSaveable { mutableStateOf(false) }
+    LazyColumn(
+        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding(),
+        contentPadding = PaddingValues(16.dp, 14.dp, 16.dp, 32.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item { Text("Lists", Modifier.padding(bottom = 12.dp).semantics { heading() }, style = MaterialTheme.typography.headlineLarge) }
+        item { NewListRow { naming = true } }
+        items(lists, key = { it.id }) { ListRow(it) { onOpen(it.id) } }
+        if (lists.isEmpty()) item {
+            Text(
+                "Put your videos and music in the order you like, then play them in one go.",
+                Modifier.fillMaxWidth().padding(top = 12.dp),
+                style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+    if (naming) NameDialog("New list", "", { naming = false }) { viewModel.create(it); naming = false }
+}
+
+/** Offered from a file's menu. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AddToListSheet(download: Download, onDismiss: () -> Unit, viewModel: ListsViewModel = hiltViewModel()) {
+    val lists = viewModel.lists.collectAsStateWithLifecycle().value.orEmpty()
+    var naming by rememberSaveable { mutableStateOf(false) }
+    ModalBottomSheet(onDismiss) {
+        LazyColumn(contentPadding = PaddingValues(16.dp, 0.dp, 16.dp, 32.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            item { Text("Add to a list", Modifier.padding(bottom = 8.dp), style = MaterialTheme.typography.titleMedium) }
+            item { NewListRow { naming = true } }
+            items(lists, key = { it.id }) { ListRow(it) { viewModel.add(it.id, download.id); onDismiss() } }
+        }
+    }
+    if (naming) NameDialog("New list", "", { naming = false }) { viewModel.create(it, download.id); naming = false; onDismiss() }
+}
+
+@Composable
+private fun NewListRow(onClick: () -> Unit) = Row(
+    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(12.dp),
+    verticalAlignment = Alignment.CenterVertically,
+) {
+    Picture(null, Icons.Rounded.Add)
+    Spacer(Modifier.width(12.dp))
+    Text("New list", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+}
+
+@Composable
+private fun ListRow(list: PlayListSummary, onClick: () -> Unit) = Row(
+    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surface).clickable(onClick = onClick).padding(12.dp),
+    verticalAlignment = Alignment.CenterVertically,
+) {
+    Picture(list.thumbnail, Icons.AutoMirrored.Rounded.QueueMusic)
+    Spacer(Modifier.width(12.dp))
+    Column {
+        Text(list.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(filesLabel(list.count), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun Picture(url: String?, icon: ImageVector) = Box(
+    Modifier.size(72.dp, 46.dp).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
+    contentAlignment = Alignment.Center,
+) {
+    Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    if (url != null) AsyncImage(url, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+}
+
+@Composable
+private fun NameDialog(title: String, initial: String, onDismiss: () -> Unit, onName: (String) -> Unit) {
+    var name by rememberSaveable { mutableStateOf(initial) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = { OutlinedTextField(name, { name = it.take(MAX_NAME) }, singleLine = true, label = { Text("Name") }) },
+        confirmButton = { TextButton({ onName(name) }, enabled = name.isNotBlank()) { Text("Save") } },
+        dismissButton = { TextButton(onDismiss) { Text("Cancel") } },
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ListDetailScreen(onBack: () -> Unit, onPlay: (Download, listId: Long) -> Unit, viewModel: ListDetailViewModel = hiltViewModel()) {
+    val name by viewModel.name.collectAsStateWithLifecycle()
+    val items = viewModel.items.collectAsStateWithLifecycle().value
+    var renaming by rememberSaveable { mutableStateOf(false) }
+    var deleting by rememberSaveable { mutableStateOf(false) }
+    fun playable(file: Download) = file.status == DownloadStatus.COMPLETED && !file.fileMissing && file.filePath != null
+
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        TopAppBar(
+            title = { Text(name.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleLarge) },
+            navigationIcon = { IconButton(onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") } },
+            actions = {
+                IconButton({ renaming = true }) { Icon(Icons.Rounded.Edit, "Rename") }
+                IconButton({ deleting = true }) { Icon(Icons.Rounded.Delete, "Delete the list") }
+            },
+            colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+        )
+        if (items == null) return@Column
+        if (items.isEmpty()) Text(
+            "This list is empty. In Downloads, open a file's menu and choose \u201CAdd to a list\u201D.",
+            Modifier.fillMaxWidth().padding(24.dp), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        else Button(
+            { items.firstOrNull(::playable)?.let { onPlay(it, viewModel.id) } },
+            Modifier.fillMaxWidth().padding(16.dp, 4.dp).height(48.dp), enabled = items.any(::playable), shape = RoundedCornerShape(12.dp),
+        ) {
+            Icon(Icons.Rounded.PlayArrow, null)
+            Spacer(Modifier.width(8.dp))
+            Text("Play all")
+        }
+        LazyColumn(contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 32.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            itemsIndexed(items, key = { _, file -> file.id }) { index, file ->
+                Row(
+                    Modifier.animateItem().fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surface)
+                        .clickable(enabled = playable(file)) { onPlay(file, viewModel.id) }.padding(start = 12.dp, top = 8.dp, bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Picture(file.thumbnail, if (file.isAudioOnly) Icons.Rounded.AudioFile else Icons.Rounded.VideoFile)
+                    Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                        Text(file.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
+                        if (!playable(file)) Text(
+                            if (file.fileMissing) "File moved or deleted" else "Not downloaded yet",
+                            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Column {
+                        IconButton({ viewModel.swap(file.id, items[index - 1].id) }, Modifier.size(40.dp, 32.dp), enabled = index > 0) {
+                            Icon(Icons.Rounded.KeyboardArrowUp, "Move up")
+                        }
+                        IconButton({ viewModel.swap(file.id, items[index + 1].id) }, Modifier.size(40.dp, 32.dp), enabled = index < items.lastIndex) {
+                            Icon(Icons.Rounded.KeyboardArrowDown, "Move down")
+                        }
+                    }
+                    IconButton({ viewModel.remove(file.id) }) { Icon(Icons.Rounded.Close, "Remove from the list") }
+                }
+            }
+        }
+    }
+    if (renaming) NameDialog("Rename", name.orEmpty(), { renaming = false }) { viewModel.rename(it); renaming = false }
+    if (deleting) AlertDialog(
+        onDismissRequest = { deleting = false },
+        title = { Text("Delete this list?") },
+        text = { Text("Your files stay on the phone.") },
+        confirmButton = { TextButton({ deleting = false; viewModel.delete(); onBack() }) { Text("Delete", color = MaterialTheme.colorScheme.error) } },
+        dismissButton = { TextButton({ deleting = false }) { Text("Cancel") } },
+    )
+}

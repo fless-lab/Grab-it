@@ -12,6 +12,18 @@ import androidx.compose.ui.platform.LocalContext
 import com.raouf.grabit.domain.model.isPlaylistUrl
 import com.raouf.grabit.ui.browser.BrowserScreen
 import com.raouf.grabit.ui.home.HomeScreen
+import com.raouf.grabit.ui.lists.ListDetailScreen
+import com.raouf.grabit.ui.lists.ListsScreen
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.ui.Modifier
+import androidx.navigation.compose.currentBackStackEntryAsState
 import com.raouf.grabit.ui.onboarding.OnboardingScreen
 import com.raouf.grabit.ui.player.PlayerActivity
 import com.raouf.grabit.ui.playlist.PlaylistDetailScreen
@@ -28,6 +40,8 @@ object Routes {
     const val PLAYLIST_DETAIL = "playlist_detail/{playlistId}"
     const val BROWSER = "browser?url={url}"
     const val SEARCH = "search/{words}"
+    const val LIST = "list/{listId}"
+    const val LISTS = "lists"
     const val SETTINGS = "settings"
     const val SAFE_ZONE = "safe_zone"
 
@@ -62,6 +76,7 @@ fun GrabitNavGraph(
     onDismissClipboard: () -> Unit = {},
     startDestination: String,
     onOnboardingComplete: (folderUri: String?) -> Unit,
+    banner: @Composable () -> Unit = {},
 ) {
     // Handle shared URL at graph level (works from any screen)
     LaunchedEffect(sharedUrl) {
@@ -71,9 +86,18 @@ fun GrabitNavGraph(
         }
     }
 
+    val current = navController.currentBackStackEntryAsState().value?.destination?.route
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = WindowInsets(0),
+        bottomBar = { MainBar(current, navController, banner) },
+    ) { inner ->
     NavHost(
         navController = navController,
         startDestination = startDestination,
+        modifier = Modifier.padding(inner).consumeWindowInsets(inner),
+        enterTransition = { fadeIn(tween(SCREEN_FADE_MS)) },
+        exitTransition = { fadeOut(tween(SCREEN_FADE_MS)) },
     ) {
         composable(Routes.ONBOARDING) {
             OnboardingScreen(
@@ -99,9 +123,6 @@ fun GrabitNavGraph(
                     navController.navigate(Routes.forUrl(url))
                 },
                 onSearch = { navController.navigate(Routes.search(it)) },
-                onNavigateToSettings = {
-                    navController.navigate(Routes.SETTINGS)
-                },
                 onNavigateToBrowser = {
                     navController.navigate(Routes.browser())
                 },
@@ -186,11 +207,16 @@ fun GrabitNavGraph(
             SearchScreen(onBack = { navController.popBackStack() }, onOpen = { navController.navigate(Routes.preview(it)) })
         }
 
-        composable(Routes.SETTINGS) {
-            SettingsScreen(
-                onBack = { navController.popBackStack() },
-            )
+        composable(Routes.LIST, arguments = listOf(navArgument("listId") { type = NavType.LongType })) {
+            val context = LocalContext.current
+            ListDetailScreen(onBack = { navController.popBackStack() }, onPlay = { file, list -> PlayerActivity.play(context, file, list) })
         }
+
+        composable(Routes.SETTINGS) {
+            SettingsScreen()
+        }
+
+        composable(Routes.LISTS) { ListsScreen(onOpen = { navController.navigate("list/$it") }) }
 
         composable(Routes.SAFE_ZONE) {
             val context = LocalContext.current
@@ -202,4 +228,7 @@ fun GrabitNavGraph(
             )
         }
     }
+    }
 }
+
+private const val SCREEN_FADE_MS = 160

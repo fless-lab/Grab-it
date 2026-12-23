@@ -101,10 +101,11 @@ class DownloadEngine @Inject constructor(
         return id
     }
 
-    suspend fun enqueueAll(requests: List<NewDownload>) {
-        dao.insertAll(requests.map { it.toEntity() })
+    suspend fun enqueueAll(requests: List<NewDownload>): List<Long> {
+        val ids = dao.insertAll(requests.map { it.toEntity() })
         holdIfBlocked()
         wake.trySend(Unit)
+        return ids
     }
 
     private fun NewDownload.toEntity() = DownloadEntity(

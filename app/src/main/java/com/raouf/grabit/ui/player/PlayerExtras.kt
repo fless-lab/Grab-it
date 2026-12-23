@@ -71,7 +71,14 @@ class SoundBoost(private val player: ExoPlayer) : Player.Listener {
 }
 
 /** One entry of what plays now and next. */
-data class QueueItem(val id: Long, val path: String, val title: String, val thumbnail: String?, val url: String)
+data class QueueItem(val id: Long, val path: String, val title: String, val thumbnail: String?, val url: String, val audio: Boolean)
+
+private fun Download.playable() = status == DownloadStatus.COMPLETED && !filePath.isNullOrEmpty()
+
+private fun Download.toQueueItem() = QueueItem(id, filePath.orEmpty(), title, thumbnail, url, isAudioOnly)
+
+/** A list made by the user plays as it is, videos and music together. */
+fun playList(items: List<Download>): List<QueueItem> = items.filter { it.playable() }.map { it.toQueueItem() }
 
 /**
  * What plays around [currentId]: the rest of its playlist in order, or the other loose files of the same kind.
@@ -80,11 +87,10 @@ data class QueueItem(val id: Long, val path: String, val title: String, val thum
 fun playQueue(visible: List<Download>, currentId: Long): List<QueueItem> {
     val current = visible.firstOrNull { it.id == currentId } ?: return emptyList()
     val same = visible.filter {
-        it.status == DownloadStatus.COMPLETED && !it.filePath.isNullOrEmpty() &&
-            it.isAudioOnly == current.isAudioOnly && it.playlistId == current.playlistId
+        it.playable() && it.isAudioOnly == current.isAudioOnly && it.playlistId == current.playlistId
     }
     return (if (current.playlistId == null) same else same.sortedWith(compareBy({ it.createdAt }, { it.id })))
-        .map { QueueItem(it.id, it.filePath.orEmpty(), it.title, it.thumbnail, it.url) }
+        .map { it.toQueueItem() }
 }
 
 /** The languages last picked, used again for the next videos. */
@@ -94,6 +100,11 @@ class PlayerChoices @Inject constructor(@ApplicationContext context: Context) {
     /** null: never chosen. Empty: the user turned subtitles off. */
     fun language(type: Int): String? = prefs.getString("language_$type", null)
     fun remember(type: Int, language: String?) = prefs.edit().putString("language_$type", language.orEmpty()).apply()
+
+    /** Whether a video goes on as sound when the screen is off or another app is in front. */
+    var background: Boolean
+        get() = prefs.getBoolean("background", false)
+        set(value) = prefs.edit().putBoolean("background", value).apply()
 
     fun applyTo(player: Player) {
         val builder = player.trackSelectionParameters.buildUpon()

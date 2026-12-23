@@ -1,5 +1,7 @@
 package com.raouf.grabit.ui.settings
 
+import com.raouf.grabit.ui.player.PlayerChoices
+import com.raouf.grabit.ui.theme.ThemeMode
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.raouf.grabit.data.DownloadRepository
@@ -21,6 +23,7 @@ class SettingsViewModel @Inject constructor(
     private val repository: DownloadRepository,
     private val gate: EngineGate,
     private val scheduler: DownloadScheduler,
+    private val player: PlayerChoices,
 ) : ViewModel() {
 
     private val _totalDownloads = MutableStateFlow(0)
@@ -36,8 +39,14 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    val darkTheme = prefs.darkTheme
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
+    val themeMode = prefs.themeMode.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), ThemeMode.PHONE)
+
+    val staySignedIn = prefs.staySignedIn.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+    fun setStaySignedIn(v: Boolean) { viewModelScope.launch { prefs.setStaySignedIn(v) } }
+
+    private val _background = MutableStateFlow(player.background)
+    val background = _background.asStateFlow()
+    fun setBackground(v: Boolean) { player.background = v; _background.value = v }
 
     val quickMode = prefs.quickMode
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
@@ -51,7 +60,7 @@ class SettingsViewModel @Inject constructor(
     val downloadDir = prefs.downloadDirUri
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
-    fun setDarkTheme(v: Boolean) { viewModelScope.launch { prefs.setDarkTheme(v) } }
+    fun setThemeMode(mode: ThemeMode) { viewModelScope.launch { prefs.setThemeMode(mode) } }
     fun setQuickMode(v: Boolean) { viewModelScope.launch { prefs.setQuickMode(v) } }
     fun setAutoSubfolder(v: Boolean) { viewModelScope.launch { prefs.setAutoSubfolder(v) } }
     fun setClipboardMonitor(v: Boolean) { viewModelScope.launch { prefs.setClipboardMonitor(v) } }

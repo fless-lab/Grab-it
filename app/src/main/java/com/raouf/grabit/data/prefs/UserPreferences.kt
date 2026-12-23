@@ -1,5 +1,6 @@
 package com.raouf.grabit.data.prefs
 
+import com.raouf.grabit.ui.theme.ThemeMode
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
@@ -24,6 +25,7 @@ class UserPreferences @Inject constructor(
     private object Keys {
         val DOWNLOAD_DIR_URI = stringPreferencesKey("download_dir_uri")
         val QUICK_MODE = booleanPreferencesKey("quick_mode")
+        val THEME_MODE = stringPreferencesKey("theme_mode")
         val DARK_THEME = booleanPreferencesKey("dark_theme")
         val AUTO_SUBFOLDER = booleanPreferencesKey("auto_subfolder")
         val CLIPBOARD_MONITOR = booleanPreferencesKey("clipboard_monitor")
@@ -45,7 +47,11 @@ class UserPreferences @Inject constructor(
 
     val downloadDirUri: Flow<String?> = context.dataStore.data.map { it[Keys.DOWNLOAD_DIR_URI] }
     val quickMode: Flow<Boolean> = context.dataStore.data.map { it[Keys.QUICK_MODE] ?: false }
-    val darkTheme: Flow<Boolean> = context.dataStore.data.map { it[Keys.DARK_THEME] ?: true }
+    /** People who had chosen light or dark before "same as phone" existed keep their choice. */
+    val themeMode: Flow<ThemeMode> = context.dataStore.data.map { stored ->
+        ThemeMode.entries.find { it.name == stored[Keys.THEME_MODE] }
+            ?: when (stored[Keys.DARK_THEME]) { null -> ThemeMode.PHONE; true -> ThemeMode.DARK; false -> ThemeMode.LIGHT }
+    }
     val autoSubfolder: Flow<Boolean> = context.dataStore.data.map { it[Keys.AUTO_SUBFOLDER] ?: true }
     val clipboardMonitor: Flow<Boolean> = context.dataStore.data.map { it[Keys.CLIPBOARD_MONITOR] ?: true }
     val defaultQuality: Flow<String> = context.dataStore.data.map { it[Keys.DEFAULT_QUALITY] ?: "best" }
@@ -85,8 +91,8 @@ class UserPreferences @Inject constructor(
         context.dataStore.edit { it[Keys.QUICK_MODE] = enabled }
     }
 
-    suspend fun setDarkTheme(enabled: Boolean) {
-        context.dataStore.edit { it[Keys.DARK_THEME] = enabled }
+    suspend fun setThemeMode(mode: ThemeMode) {
+        context.dataStore.edit { it[Keys.THEME_MODE] = mode.name }
     }
 
     suspend fun setAutoSubfolder(enabled: Boolean) {

@@ -6,6 +6,7 @@ import kotlinx.coroutines.CoroutineScope
 import com.raouf.grabit.engine.isSameFile
 import com.raouf.grabit.data.db.DownloadEntity
 import com.raouf.grabit.data.db.DownloadDao
+import com.raouf.grabit.data.db.PlayListDao
 import com.raouf.grabit.domain.model.Download
 import com.raouf.grabit.domain.model.DownloadStatus
 import com.raouf.grabit.domain.model.VideoSource
@@ -27,6 +28,7 @@ import javax.inject.Singleton
 /** What screens use to read and control downloads. */
 @Singleton
 class DownloadRepository @Inject constructor(
+    private val lists: PlayListDao,
     private val dao: DownloadDao,
     private val engine: DownloadEngine,
     private val scheduler: DownloadScheduler,
@@ -38,6 +40,9 @@ class DownloadRepository @Inject constructor(
 
     fun observeAll(): Flow<List<Download>> = dao.observeAll().map { list -> list.map { it.toDomain() } }
 
+    /** A list made by the user, in its order. */
+    fun observeList(id: Long): Flow<List<Download>> = lists.observeItems(id).map { list -> list.map { it.toDomain() } }
+
     fun observeHidden(): Flow<List<Download>> = dao.observeHidden().map { list -> list.map { it.toDomain() } }
 
     suspend fun getById(id: Long): Download? = dao.getById(id)?.toDomain()
@@ -45,9 +50,8 @@ class DownloadRepository @Inject constructor(
     fun progressOf(id: Long): Flow<LiveProgress?> = engine.progressOf(id)
 
     /** Finishes even if the screen that asked is closed meanwhile. */
-    suspend fun enqueue(vararg requests: NewDownload) = scope.async {
-        engine.enqueueAll(requests.toList())
-        scheduler.kick()
+    suspend fun enqueue(vararg requests: NewDownload): List<Long> = scope.async {
+        engine.enqueueAll(requests.toList()).also { scheduler.kick() }
     }.await()
 
     /** Queues a bare link in the best quality. Works offline: the title is filled in once the site is reachable. */
@@ -74,20 +78,22 @@ class DownloadRepository @Inject constructor(
     /** Fetches a download again with the same choices, replacing its entry. */
     suspend fun redownload(download: Download) {
         val row = dao.getById(download.id) ?: return
-        enqueue(
+        val new = enqueue(
             NewDownload(
                 url = row.url, title = row.title, thumbnail = row.thumbnail, source = download.source,
                 formatId = row.formatId, quality = row.quality, isAudioOnly = row.isAudioOnly, subLangs = row.subLangs,
                 playlistId = row.playlistId, playlistTitle = row.playlistTitle, cookiesPath = row.cookiesPath,
                 userAgent = row.userAgent, isHidden = row.isHidden, referer = row.referer,
             ),
-        )
+        ).single()
+        lists.replace(row.id, new) // It keeps its place in the user's lists
         delete(row.id, withFile = false)
     }
 
     suspend fun delete(id: Long, withFile: Boolean) = withContext(Dispatchers.IO) {
         val row = dao.getById(id) ?: return@withContext
         notifications.clearResult(id)
+        lists.forget(id)
         if (row.status == DownloadStatus.COMPLETED.name) {
             if (withFile) row.filePath?.takeIf { ownsFile(row, it) }?.let(files::delete)
             dao.delete(id)

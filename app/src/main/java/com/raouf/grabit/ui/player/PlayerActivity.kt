@@ -120,7 +120,10 @@ class PlayerActivity : ComponentActivity() {
         private const val ACTION_PIP_REWIND = "com.raouf.grabit.PIP_REWIND"
         private const val SKIP_MS = 10_000L
 
-        fun play(context: Context, download: Download) = launch(context, download, online = false)
+        private const val ACTION_SHOW = "com.raouf.grabit.SHOW_PLAYER"
+
+        /** [listId]: the user's list it is played from, if any. */
+        fun play(context: Context, download: Download, listId: Long? = null) = launch(context, download, online = false, listId)
 
         /** Plays from the site, without waiting for the download. */
         fun watchOnline(context: Context, download: Download) = launch(context, download, online = true)
@@ -140,13 +143,15 @@ class PlayerActivity : ComponentActivity() {
                 .putExtra("isAudioOnly", isAudioOnly).putExtra("external", true),
         )
 
-        private fun launch(context: Context, download: Download, online: Boolean) {
+        private fun launch(context: Context, download: Download, online: Boolean, listId: Long? = null) {
             context.startActivity(
                 Intent(context, PlayerActivity::class.java)
                     .putExtra("downloadId", download.id)
                     .putExtra("filePath", download.filePath.orEmpty())
                     .putExtra("title", download.title)
                     .putExtra("streaming", online)
+                    .putExtra("hidden", download.isHidden)
+                    .apply { listId?.let { putExtra("listId", it) } }
                     .putExtra("isAudioOnly", download.isAudioOnly)
                     .putExtra("videoUrl", download.url)
                     .putExtra("thumbnail", download.thumbnail),
@@ -171,6 +176,9 @@ class PlayerActivity : ComponentActivity() {
     private var shuffle by mutableStateOf(false)
     private var repeat by mutableIntStateOf(Player.REPEAT_MODE_OFF)
     private var sleepMinutes by mutableIntStateOf(0)
+    private var isAudioOnly by mutableStateOf(false)
+    private var background by mutableStateOf(false)
+    private var hidden = false
     private var sleepJob: Job? = null
     private var knownDuration = 0L
 
@@ -223,7 +231,9 @@ class PlayerActivity : ComponentActivity() {
         title = intent.getStringExtra("title") ?: "Video"
         val streaming = intent.getBooleanExtra("streaming", false)
         val videoUrl = intent.getStringExtra("videoUrl")
-        val isAudioOnly = intent.getBooleanExtra("isAudioOnly", false)
+        isAudioOnly = intent.getBooleanExtra("isAudioOnly", false)
+        hidden = intent.getBooleanExtra("hidden", false)
+        background = choices.background
         thumbnail = intent.getStringExtra("thumbnail")
         val external = intent.getBooleanExtra("external", false)
 
@@ -252,7 +262,7 @@ class PlayerActivity : ComponentActivity() {
                     this@PlayerActivity.isPlaying = playing
                     knownDuration = this@apply.duration.coerceAtLeast(0)
                     if (!playing) savePosition()
-                    if (!isAudioOnly) updatePipParams()
+                    updatePipParams()
                 }
 
                 override fun onPositionDiscontinuity(old: Player.PositionInfo, new: Player.PositionInfo, reason: Int) {
@@ -286,7 +296,14 @@ class PlayerActivity : ComponentActivity() {
         }
 
         // MediaSession: enables system media notification (play/pause/seek in notification bar)
-        mediaSession = MediaSession.Builder(this, player).setId(UUID.randomUUID().toString()).build()
+        mediaSession = MediaSession.Builder(this, player).setId(UUID.randomUUID().toString()).setSessionActivity(
+            PendingIntent.getActivity(
+                this, 10, Intent(this, PlayerActivity::class.java).setAction(ACTION_SHOW).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                PendingIntent.FLAG_IMMUTABLE,
+            ),
+        ).build()
+        // Nothing from the Safe Zone may show up in a notification
+        if (!hidden) mediaSession?.let { PlaybackService.attach(this, it) }
 
         if (streaming && videoUrl != null) {
             // Streaming mode: CDN only (local temp file lacks audio during download)
@@ -302,7 +319,7 @@ class PlayerActivity : ComponentActivity() {
                     val streamUrl = extractor.getStreamUrl(videoUrl)
                     Log.d(TAG, "Streaming from CDN")
                     val metadata = MediaMetadata.Builder()
-                        .setTitle(title)
+                        .setTitle(if (hidden) "Grab'it" else title)
                         .apply { thumbnail?.let { setArtworkUri(Uri.parse(it)) } }
                         .build()
                     player.setMediaItem(
@@ -331,7 +348,7 @@ class PlayerActivity : ComponentActivity() {
             val uri = buildFileUri(filePath)
             Log.d(TAG, "Playing local file: $filePath -> $uri")
             val metadata = MediaMetadata.Builder()
-                .setTitle(title)
+                .setTitle(if (hidden) "Grab'it" else title)
                 .apply { thumbnail?.let { setArtworkUri(Uri.parse(it)) } }
                 .build()
             player.setMediaItem(
@@ -340,7 +357,7 @@ class PlayerActivity : ComponentActivity() {
             )
             player.prepare()
             player.playWhenReady = true
-            if (!external) loadQueue(player, isAudioOnly)
+            if (!external && !hidden) loadQueue(player)
         }
 
         // Auto-enter PiP on Android 12+ (video only)
@@ -543,14 +560,15 @@ class PlayerActivity : ComponentActivity() {
     }
 
     /** Adds what comes before and after without disturbing what already plays. */
-    private fun loadQueue(player: ExoPlayer, isAudioOnly: Boolean) = lifecycleScope.launch {
+    private fun loadQueue(player: ExoPlayer) = lifecycleScope.launch {
         val id = intent.getLongExtra("downloadId", -1)
-        val all = repository.observeAll().first()
-        val items = withContext(Dispatchers.IO) { playQueue(all, id).filter { it.id == id || files.exists(it.path) } }
+        val listId = intent.getLongExtra("listId", -1).takeIf { it >= 0 }
+        val all = if (listId != null) repository.observeList(listId).first() else repository.observeAll().first()
+        val items = withContext(Dispatchers.IO) { (if (listId != null) playList(all) else playQueue(all, id)).filter { it.id == id || files.exists(it.path) } }
         val at = items.indexOfFirst { it.id == id }
         if (items.size < 2 || at < 0) return@launch
         // A playlist or music goes on by itself; unrelated videos wait for a tap
-        changeAutoNext(isAudioOnly || all.any { it.id == id && it.playlistId != null })
+        changeAutoNext(listId != null || isAudioOnly || all.any { it.id == id && it.playlistId != null })
         fun media(item: QueueItem) = MediaItem.Builder().setMediaId(item.path).setUri(buildFileUri(item.path)).setMediaMetadata(
             MediaMetadata.Builder().setTitle(item.title).apply { item.thumbnail?.let { setArtworkUri(Uri.parse(it)) } }.build(),
         ).build()
@@ -568,10 +586,11 @@ class PlayerActivity : ComponentActivity() {
         source = now.path
         title = now.title
         thumbnail = now.thumbnail
+        isAudioOnly = now.audio
         knownDuration = 0
         // The error screen's buttons and a restart of this screen concern the file now playing
         intent.putExtra("downloadId", now.id).putExtra("filePath", now.path).putExtra("title", now.title)
-            .putExtra("videoUrl", now.url).putExtra("thumbnail", now.thumbnail)
+            .putExtra("videoUrl", now.url).putExtra("thumbnail", now.thumbnail).putExtra("isAudioOnly", now.audio)
         if (reason != Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT) positions.get(now.path).takeIf { it > 0 }?.let { exoPlayer?.seekTo(it) }
     }
 
@@ -600,7 +619,7 @@ class PlayerActivity : ComponentActivity() {
     }
 
     private fun extras() = PlayerExtrasState(
-        boost, choices, queue, queueIndex, autoNext, shuffle, repeat, sleepMinutes,
+        boost, choices, queue, queueIndex, autoNext, shuffle, repeat, sleepMinutes, background,
         onPick = { index -> move { it.seekTo(index, positions.get(queue[index].path)) } },
         onNext = { move { it.seekToNextMediaItem() } },
         onPrevious = { move { it.seekToPrevious() } },
@@ -612,6 +631,7 @@ class PlayerActivity : ComponentActivity() {
             if (it != Player.REPEAT_MODE_OFF) changeAutoNext(true)
         },
         onSleep = ::sleepAfter,
+        onBackground = { background = it; choices.background = it },
     )
 
     private fun savePosition() {
@@ -634,6 +654,7 @@ class PlayerActivity : ComponentActivity() {
     /** Another video was opened while this one was in front. */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        if (intent.action == ACTION_SHOW) return // Back from the notification
         savePosition()
         setIntent(intent)
         recreate()
@@ -671,7 +692,7 @@ class PlayerActivity : ComponentActivity() {
             .setAspectRatio(videoAspectRatio)
             .setActions(buildPipActions())
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            params.setAutoEnterEnabled(true)
+            params.setAutoEnterEnabled(!isAudioOnly)
         }
         setPictureInPictureParams(params.build())
     }
@@ -730,7 +751,8 @@ class PlayerActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         savePosition()
-        if (isInPip) {
+        // Closing the small window, or leaving a video that wasn't asked to go on. Music always goes on.
+        if (isInPip || hidden || (!isAudioOnly && !background)) {
             exoPlayer?.pause()
         }
     }
@@ -738,7 +760,7 @@ class PlayerActivity : ComponentActivity() {
     override fun onDestroy() {
         super.onDestroy()
         if (::boost.isInitialized) boost.release()
-        mediaSession?.release()
+        mediaSession?.let { PlaybackService.detach(it); it.release() }
         mediaSession = null
         exoPlayer?.release()
         exoPlayer = null
