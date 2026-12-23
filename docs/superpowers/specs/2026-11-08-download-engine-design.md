@@ -312,6 +312,37 @@ reste le chantier 2.
   7. Dossier SAF retiré / plein → erreur claire, octets conservés.
   8. App en français et en anglais.
 
+## 7 bis. Périmètre « Grab'it Full » (ajouté le 2026-12-23)
+
+Demande de l'utilisateur : un downloader qui prend tout, rapide, avec VPN, bloqueur de pub et outils de confort.
+Grab'it d'abord ; Grab'it Stream sera une app séparée, plus tard. Les choix techniques ci-dessous sont proposés par
+l'auteur de la spec.
+
+**Socle multi-moteurs (à faire avant la tâche 8 du plan).** `DownloadEngine` ne dépend pas de yt-dlp : il pilote une
+interface de moteur commune (préparer, télécharger, arrêter, reprendre). Trois implémentations :
+
+1. **Médias** : yt-dlp, fragments en parallèle, playlists, lives.
+2. **Fichiers directs** : HTTP(S) multi-connexions, reprise, miroirs, somme de contrôle si fournie.
+3. **Torrent** : libtorrent ; magnets et `.torrent`, choix des fichiers, DHT/PEX/trackers/UPnP, téléchargement
+   séquentiel pour lire pendant le téléchargement, limites d'envoi et de partage réglables.
+
+**Éditions.** Une base de code, deux variantes : Full (hors Play Store, tout inclus) et Play (sans yt-dlp, sans mise à
+jour intégrée, sans blocage global). Aucune fonction cachée ou déblocable dans l'édition Play. Relire les règles Google
+avant toute publication.
+
+**Confort, après les trois moteurs :**
+
+- Navigateur intégré : détection des médias, connexion aux sites, blocage de pub par listes de filtres à jour.
+- VPN (Full) : import d'une config WireGuard, coupure des téléchargements si le tunnel tombe, option « torrents
+  seulement sous VPN ». Pas de serveurs VPN exploités par nous.
+- Blocage de pub global par DNS (Full, option). Android n'accepte qu'un `VpnService` actif : il partage le tunnel du VPN.
+- File avec priorités, planification, limite de vitesse, Wi-Fi ou charge seulement, ajout de liens en lot.
+- Extraction d'archives, conversion, dossier privé verrouillé, doublons, nettoyage du stockage, envoi vers la TV.
+
+**Exclus :** contournement de DRM, sources ou catalogues pirates intégrés.
+
+**Ordre :** socle → fichiers directs → torrents → navigateur et bloqueur → VPN → autres outils.
+
 ## 8. Laissé au builder
 
 - Découpage exact des classes, noms, structure des modules.

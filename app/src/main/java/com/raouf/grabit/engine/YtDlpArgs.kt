@@ -1,0 +1,74 @@
+package com.raouf.grabit.engine
+
+import java.io.File
+
+object Formats {
+    const val COMPAT_DEFAULT = "bv*+ba/b"
+    const val COMPAT_SORT = "vcodec:h264,res,acodec:m4a"
+    const val AUDIO = "ba/b"
+}
+
+const val FINAL_PATH_PREFIX = "GRABIT_FILE|"
+
+data class ArgsInput(
+    val url: String,
+    val workDir: File,
+    val id: Long,
+    val formatId: String,
+    val isAudioOnly: Boolean,
+    val subLangs: String?,
+    val cookiesPath: String?,
+    val userAgent: String?,
+    val compatSort: Boolean,
+    val jsRuntimeArg: String?,
+)
+
+object YtDlpArgs {
+
+    fun download(input: ArgsInput): List<String> = buildList {
+        addAll(listOf("-o", "${input.workDir.path}/${input.id}.%(ext)s"))
+        addAll(listOf("--no-playlist", "--continue", "--no-mtime", "--newline"))
+        addAll(listOf("--socket-timeout", "20", "--retries", "10", "--fragment-retries", "10"))
+        addAll(listOf("--progress-template", PROGRESS_TEMPLATE))
+        // --print implies --quiet, which would hide progress and post-processing lines.
+        addAll(listOf("--print", "after_move:$FINAL_PATH_PREFIX%(filepath)s", "--no-quiet", "--progress"))
+        addAll(format(input.formatId, input.isAudioOnly, input.compatSort))
+        if (input.isAudioOnly) {
+            addAll(listOf("-x", "--audio-format", "mp3"))
+        } else {
+            addAll(listOf("--merge-output-format", "mp4"))
+            if (!input.subLangs.isNullOrBlank()) {
+                addAll(listOf("--write-subs", "--embed-subs", "--sub-langs", input.subLangs, "--convert-subs", "srt"))
+            }
+        }
+        addAll(identity(input.cookiesPath, input.userAgent, input.jsRuntimeArg))
+        addAll(listOf("--", input.url))
+    }
+
+    fun infoJson(
+        url: String,
+        formatId: String,
+        isAudioOnly: Boolean,
+        compatSort: Boolean,
+        cookiesPath: String?,
+        userAgent: String?,
+        jsRuntimeArg: String?,
+    ): List<String> = buildList {
+        addAll(listOf("-J", "--no-playlist", "--no-warnings", "--socket-timeout", "20"))
+        addAll(format(formatId, isAudioOnly, compatSort))
+        addAll(identity(cookiesPath, userAgent, jsRuntimeArg))
+        addAll(listOf("--", url))
+    }
+
+    private fun format(formatId: String, isAudioOnly: Boolean, compatSort: Boolean): List<String> = when {
+        isAudioOnly -> listOf("-f", Formats.AUDIO)
+        formatId == Formats.COMPAT_DEFAULT && compatSort -> listOf("-f", formatId, "-S", Formats.COMPAT_SORT)
+        else -> listOf("-f", formatId)
+    }
+
+    private fun identity(cookiesPath: String?, userAgent: String?, jsRuntimeArg: String?): List<String> = buildList {
+        cookiesPath?.let { addAll(listOf("--cookies", it)) }
+        userAgent?.let { addAll(listOf("--user-agent", it)) }
+        jsRuntimeArg?.let { addAll(listOf("--js-runtimes", it)) }
+    }
+}
