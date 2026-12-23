@@ -21,6 +21,8 @@ data class ArgsInput(
     val userAgent: String?,
     val compatSort: Boolean,
     val jsRuntimeArg: String?,
+    /** Result of an earlier analysis; yt-dlp falls back to the page when it no longer works. */
+    val infoFile: File? = null,
 )
 
 object YtDlpArgs {
@@ -44,7 +46,7 @@ object YtDlpArgs {
             }
         }
         addAll(identity(input.cookiesPath, input.userAgent, input.jsRuntimeArg))
-        addAll(listOf("--", input.url))
+        addAll(source(input.url, input.infoFile))
     }
 
     fun infoJson(
@@ -55,12 +57,16 @@ object YtDlpArgs {
         cookiesPath: String?,
         userAgent: String?,
         jsRuntimeArg: String?,
+        infoFile: File? = null,
     ): List<String> = buildList {
         addAll(listOf("-J", "--no-playlist", "--no-warnings", "--socket-timeout", "20"))
         addAll(format(formatId, isAudioOnly, compatSort))
         addAll(identity(cookiesPath, userAgent, jsRuntimeArg))
-        addAll(listOf("--", url))
+        addAll(source(url, infoFile))
     }
+
+    private fun source(url: String, infoFile: File?): List<String> =
+        infoFile?.let { listOf("--load-info-json", it.path) } ?: listOf("--", url)
 
     private fun format(formatId: String, isAudioOnly: Boolean, compatSort: Boolean): List<String> = when {
         isAudioOnly -> listOf("-f", Formats.AUDIO)

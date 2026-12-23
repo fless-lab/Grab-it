@@ -19,6 +19,7 @@ class MediaBackend @Inject constructor(
     private val logs: DownloadLogStore,
     private val settings: EngineSettings,
     private val jsRuntime: JsRuntimeProvider,
+    private val infos: MediaInfoStore,
 ) : DownloadBackend {
 
     override fun accepts(url: String): Boolean =
@@ -27,12 +28,13 @@ class MediaBackend @Inject constructor(
     override suspend fun prepare(item: DownloadEntity): Prepared {
         val args = YtDlpArgs.infoJson(
             item.url, item.formatId, item.isAudioOnly, !settings.maxQuality(),
-            item.cookiesPath, item.userAgent, jsRuntime.arg(),
+            item.cookiesPath, item.userAgent, jsRuntime.arg(), rememberedInfo(item),
         )
-        val out = gate.useEngine { runner.run("info-${item.id}", args) {} }
+        val out = forgettingInfoOnError(item) { gate.useEngine { runner.run("info-${item.id}", args) {} } }
         val start = out.indexOf('{')
         if (start < 0) throw IOException("yt-dlp returned no media information")
         val root = JsonParser.parseString(out.substring(start)).asJsonObject
+        if (!item.hasIdentity()) withContext(Dispatchers.IO) { infos.save(item.url, root) }
         val info = root.array("entries")?.firstOrNull { it.isJsonObject }?.asJsonObject ?: root
 
         val requested = info.array("requested_formats")?.map { it.asJsonObject } ?: listOf(info)
@@ -57,13 +59,14 @@ class MediaBackend @Inject constructor(
                 url = item.url, workDir = workDir, id = item.id, formatId = item.formatId,
                 isAudioOnly = item.isAudioOnly, subLangs = item.subLangs, cookiesPath = item.cookiesPath,
                 userAgent = item.userAgent, compatSort = !settings.maxQuality(), jsRuntimeArg = jsRuntime.arg(),
+                infoFile = rememberedInfo(item),
             ),
         )
         if (item.isAudioOnly) discardInterruptedConversion(workDir)
         val tracker = ProgressTracker(prepared.streams, item.downloadedBytes)
         var finalPath: String? = null
 
-        gate.useEngine {
+        forgettingInfoOnError(item) { gate.useEngine {
             stoppingHelpers(workDir) { runner.run("download-${item.id}", args) { line ->
                 when {
                     tracker.onLine(line) -> emit(
@@ -79,9 +82,22 @@ class MediaBackend @Inject constructor(
                     }
                 }
             } }
-        }
+        } }
         return finalPath?.let(::File)?.takeIf { it.isFile }
             ?: throw IOException("yt-dlp finished without producing a file")
+    }
+
+    /** Links opened with an account keep their own analysis: what it finds depends on who is asking. */
+    private fun DownloadEntity.hasIdentity() = cookiesPath != null || userAgent != null
+
+    private fun rememberedInfo(item: DownloadEntity): File? = if (item.hasIdentity()) null else infos.fresh(item.url)
+
+    /** The next attempt must not start again from what may have caused the failure. A pause keeps it. */
+    private suspend fun <T> forgettingInfoOnError(item: DownloadEntity, block: suspend () -> T): T = try {
+        block()
+    } catch (e: IOException) {
+        infos.discard(item.url)
+        throw e
     }
 
     /** ffmpeg writes the MP3 under its final name: yt-dlp would take a half converted one for the finished file. */

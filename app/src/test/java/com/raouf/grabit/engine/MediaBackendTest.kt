@@ -28,8 +28,12 @@ class MediaBackendTest {
     private class FakeRunner : YtDlpRunner {
         var output = ""
         var lines = emptyList<String>()
+        var error: IOException? = null
+        var args = emptyList<String>()
         override suspend fun run(processId: String, args: List<String>, onLine: (String) -> Unit): String {
+            this.args = args
             lines.forEach(onLine)
+            error?.let { throw it }
             return output
         }
         override fun kill(processId: String) = true
@@ -38,8 +42,9 @@ class MediaBackendTest {
 
     private val runner = FakeRunner()
     private val logs = DownloadLogStore(ApplicationProvider.getApplicationContext<Context>())
+    private val infos = MediaInfoStore(ApplicationProvider.getApplicationContext<Context>())
     private val gate = EngineGate(FakeUpdater(), FakeSettings()) { 0 }
-    private val backend = MediaBackend(runner, gate, logs, FakeSettings()) { null }
+    private val backend = MediaBackend(runner, gate, logs, FakeSettings(), { null }, infos)
     private val item = DownloadEntity(
         id = 5, url = "https://e.com/v", title = "t", thumbnail = null, source = "OTHER", status = "QUEUED",
         formatId = Formats.COMPAT_DEFAULT,
@@ -47,6 +52,40 @@ class MediaBackendTest {
 
     @Before
     fun init() = runTest { gate.init() }
+
+    @Test
+    fun oneAnalysisServesTheWholeDownload() = runTest {
+        runner.output = """{"title":"A","format_id":"18"}"""
+        backend.prepare(item)
+        assertTrue(item.url in runner.args)
+        val out = tmp.newFile("5.mp4")
+        runner.lines = listOf("GRABIT_FILE|${out.path}")
+        backend.download(item, Prepared(), tmp.root) {}
+        assertTrue("--load-info-json" in runner.args)
+        assertFalse(item.url in runner.args)
+    }
+
+    @Test
+    fun failedDownloadStartsOverFromThePage() = runTest {
+        infos.save(item.url, com.google.gson.JsonParser.parseString("""{"title":"A"}""").asJsonObject)
+        runner.error = IOException("HTTP Error 403")
+        runCatching { backend.download(item, Prepared(), tmp.root) {} }
+        assertTrue("--load-info-json" in runner.args)
+        runCatching { backend.prepare(item) }
+        assertTrue(item.url in runner.args)
+    }
+
+    @Test
+    fun rememberedAnalysisIsNotUsedForAccountsListsOrLater() = runTest {
+        infos.save(item.url, com.google.gson.JsonParser.parseString("""{"title":"A"}""").asJsonObject)
+        runner.output = """{"title":"A","format_id":"18"}"""
+        backend.prepare(item.copy(userAgent = "ua"))
+        assertTrue(item.url in runner.args)
+        infos.fresh(item.url)!!.setLastModified(System.currentTimeMillis() - 2 * 60 * 60 * 1000L)
+        assertEquals(null, infos.fresh(item.url))
+        infos.save(item.url, com.google.gson.JsonParser.parseString("""{"entries":[]}""").asJsonObject)
+        assertEquals(null, infos.fresh(item.url))
+    }
 
     @Test
     fun prepareReadsStreamsInOrder() = runTest {

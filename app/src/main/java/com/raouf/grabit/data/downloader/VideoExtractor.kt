@@ -10,6 +10,7 @@ import com.raouf.grabit.domain.model.VideoInfo
 import com.raouf.grabit.domain.model.VideoSource
 import com.raouf.grabit.engine.EngineGate
 import com.raouf.grabit.engine.Formats
+import com.raouf.grabit.engine.MediaInfoStore
 import com.raouf.grabit.engine.YtDlpArgs
 import com.raouf.grabit.engine.YtDlpRunner
 import com.raouf.grabit.engine.model.EngineSettings
@@ -27,6 +28,7 @@ class VideoExtractor @Inject constructor(
     private val gate: EngineGate,
     private val settings: EngineSettings,
     private val jsRuntime: JsRuntimeProvider,
+    private val infos: MediaInfoStore,
 ) {
 
     companion object {
@@ -59,6 +61,7 @@ class VideoExtractor @Inject constructor(
             url, Formats.COMPAT_DEFAULT, false, !settings.maxQuality(), null, null, jsRuntime.arg(),
         )
         val root = parseObject(ytDlp(args))
+        infos.save(url, root)
         // Posts with several videos come back as a list; the first one is what gets downloaded.
         val json = root.get("entries")?.takeIf { it.isJsonArray }?.asJsonArray
             ?.firstOrNull { it.isJsonObject }?.asJsonObject ?: root
