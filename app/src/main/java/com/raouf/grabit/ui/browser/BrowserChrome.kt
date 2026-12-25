@@ -1,5 +1,6 @@
 package com.raouf.grabit.ui.browser
 
+import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.material.icons.rounded.StarOutline
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.foundation.combinedClickable
@@ -151,6 +152,7 @@ internal fun BrowserBar(
     onClose: () -> Unit,
     favorite: Boolean,
     onFavorite: () -> Unit,
+    onDownloads: () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
     val ink = MaterialTheme.colorScheme.onSurface
@@ -191,6 +193,7 @@ internal fun BrowserBar(
                         text = { Text(text) }, leadingIcon = { Icon(icon, null) }, enabled = enabled,
                         onClick = { menu = false; action() },
                     )
+                    entry(str(R.string.my_downloads), Icons.Rounded.VideoLibrary, action = onDownloads)
                     entry(str(R.string.new_tab), Icons.Rounded.Add, action = onNewTab)
                     entry(str(R.string.forward), Icons.AutoMirrored.Rounded.ArrowForward, tab.canGoForward) { tab.web?.goForward() }
                     if (progress != null) entry(str(R.string.stop), Icons.Rounded.Close) { tab.web?.stopLoading() }
@@ -329,6 +332,9 @@ internal fun QuickLinksPage(
     staySignedIn: Boolean,
     onStaySignedIn: (Boolean) -> Unit,
     onClearData: () -> Unit,
+    /** The site of the page this tab was on, to go back to it. */
+    left: String?,
+    onReturn: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     var confirm by remember { mutableStateOf(false) }
@@ -351,6 +357,19 @@ internal fun QuickLinksPage(
             ) {
                 Icon(Icons.Rounded.Search, null, Modifier.size(22.dp), tint = colors.onSurfaceVariant)
                 Text(str(R.string.search_or_type_an_address), Modifier.padding(start = 12.dp), style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
+            }
+        }
+        if (left != null) item(span = { GridItemSpan(maxLineSpan) }) {
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(colors.secondaryContainer)
+                    .clickable(role = Role.Button, onClick = onReturn).padding(18.dp, 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack, null, Modifier.size(20.dp), tint = colors.onSecondaryContainer)
+                Text(
+                    str(R.string.back_to_x, left), Modifier.padding(start = 12.dp), style = MaterialTheme.typography.titleMedium,
+                    color = colors.onSecondaryContainer, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
             }
         }
         if (favorites.isNotEmpty()) {

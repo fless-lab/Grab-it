@@ -93,7 +93,6 @@ object AdBlocker {
         "api.mixpanel.com",
         "api.segment.io",
         "cdn.segment.com",
-        "t.co",
         "stats.wp.com",
         "pixel.wp.com",
         "mc.yandex.ru",

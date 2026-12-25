@@ -1,5 +1,7 @@
 package com.raouf.grabit.ui.navigation
 
+import android.widget.Toast
+import android.content.Context
 import com.raouf.grabit.ui.torrent.TorrentScreen
 import com.raouf.grabit.engine.torrent.isTorrentLink
 import com.raouf.grabit.str
@@ -101,6 +103,7 @@ fun GrabitNavGraph(
         }
     }
 
+    val context = LocalContext.current
     var browserHome by remember { mutableStateOf(true) }
     val current = navController.currentBackStackEntryAsState().value?.destination?.route
     Scaffold(
@@ -178,18 +181,14 @@ fun GrabitNavGraph(
                 onOpenTorrent = { url -> navController.navigate(Routes.torrent(url)) { popUpTo(Routes.PREVIEW) { inclusive = true } } },
                 onOpenList = { url -> navController.navigate(Routes.playlist(url)) },
                 onBack = { navController.popBackStack() },
-                onDownloadStarted = {
-                    navController.navigate(Routes.HOME) {
-                        popUpTo(Routes.HOME) { inclusive = true }
-                    }
-                },
+                onDownloadStarted = { afterDownload(navController, context) },
             )
         }
 
         composable(Routes.TORRENT, arguments = listOf(navArgument("url") { type = NavType.StringType })) {
             TorrentScreen(
                 onBack = { navController.popBackStack() },
-                onDownloadStarted = { navController.navigate(Routes.HOME) { popUpTo(Routes.HOME) { inclusive = true } } },
+                onDownloadStarted = { afterDownload(navController, context) },
             )
         }
 
@@ -223,6 +222,7 @@ fun GrabitNavGraph(
                 onDownloadMedia = { media, page, title -> navController.navigate(if (isTorrentLink(media)) Routes.torrent(media) else Routes.media(media, page, title)) },
                 onBack = { navController.popBackStack() },
                 onHome = { browserHome = it },
+                onDownloads = { navController.popBackStack(Routes.HOME, inclusive = false) },
                 onDownloadUrl = { url ->
                     navController.navigate(Routes.forUrl(url))
                 },
@@ -258,3 +258,11 @@ fun GrabitNavGraph(
 }
 
 private const val SCREEN_FADE_MS = 160
+
+/** Someone who was on a site goes back to it; otherwise the list of downloads is where to look next. */
+private fun afterDownload(navController: NavHostController, context: Context) {
+    if (navController.previousBackStackEntry?.destination?.route == Routes.BROWSER) {
+        navController.popBackStack()
+        Toast.makeText(context, str(R.string.added_to_your_downloads), Toast.LENGTH_SHORT).show()
+    } else navController.navigate(Routes.HOME) { popUpTo(Routes.HOME) { inclusive = true } }
+}

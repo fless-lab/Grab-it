@@ -52,6 +52,8 @@ fun BrowserScreen(
     onDownloadMedia: (url: String, page: String, title: String) -> Unit,
     /** The shortcuts are in front: there is room for the app's own bar. */
     onHome: (Boolean) -> Unit,
+    /** To the list of downloads; the pages stay open. */
+    onDownloads: () -> Unit,
     initialUrl: String? = null,
     viewModel: BrowserViewModel = hiltViewModel(),
 ) {
@@ -132,6 +134,7 @@ fun BrowserScreen(
         if (tab.home) QuickLinksPage(
             tabCount = tabs.tabs.size, onTabs = ::showOverview, onSearch = { editing = true }, onOpen = ::navigateTo,
             favorites = favorites, onRemoveFavorite = { viewModel.toggleFavorite(it.url, it.name) },
+            left = tab.url.takeIf { tab.web != null && it.isNotEmpty() }?.let(::shownHost), onReturn = { tab.home = false },
             staySignedIn = viewModel.staySignedIn.collectAsStateWithLifecycle().value,
             onStaySignedIn = viewModel::setStaySignedIn, onClearData = tabs::forgetSites,
         )
@@ -159,6 +162,7 @@ fun BrowserScreen(
                     onDesktop = { tabs.setDesktop(tab, !tab.desktop) }, onShare = { share(tab.url) },
                     onClose = { tabs.closeAll(); onBack() },
                     favorite = favorites.any { it.url == tab.url }, onFavorite = { viewModel.toggleFavorite(tab.url, tab.title) },
+                    onDownloads = onDownloads,
                 )
             }
         }

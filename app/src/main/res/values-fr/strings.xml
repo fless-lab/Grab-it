@@ -30,6 +30,7 @@
     <string name="authentication_required">Confirmation demandée</string>
     <string name="back">Retour</string>
     <string name="back_10_seconds">Reculer de 10 secondes</string>
+    <string name="back_to_x">Revenir à %1$s</string>
     <string name="bass">Basses</string>
     <string name="best">Meilleure</string>
     <string name="best_picture">Meilleure image</string>
@@ -161,6 +162,7 @@
     <string name="move_to_safe_zone">Mettre dans la zone privée</string>
     <string name="move_up">Monter</string>
     <string name="music">Musique</string>
+    <string name="my_downloads">Mes téléchargements</string>
     <string name="name">Nom</string>
     <string name="name_and_count">%1$s (%2$s)</string>
     <string name="network_blocks_torrents">Ce réseau semble bloquer les torrents. Essayez un autre Wi-Fi ou les données mobiles.</string>

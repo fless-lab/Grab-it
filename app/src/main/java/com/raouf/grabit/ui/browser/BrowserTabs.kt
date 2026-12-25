@@ -212,7 +212,8 @@ class BrowserTabs @Inject constructor(
         tab.desktop = on
         tab.web?.run {
             settings.userAgentString = agent(WebSettings.getDefaultUserAgent(context), on)
-            reload()
+            // A phone's own address stays a phone's page whatever the browser says it is
+            if (on) loadUrl(desktopAddress(tab.url)) else reload()
         }
     }
 
@@ -305,12 +306,14 @@ class BrowserTabs @Inject constructor(
         /** Pages that name no colour of their own count on a white one behind their black text. */
         override fun onPageCommitVisible(view: WebView?, url: String?) {
             view?.setBackgroundColor(Color.WHITE)
+            if (tab.desktop) view?.evaluateJavascript(WIDE_PAGE_SCRIPT, null)
         }
 
         override fun onPageFinished(view: WebView?, url: String?) {
             tab.progress = null
             moveTo(view, url)
             view?.evaluateJavascript(AdBlocker.CLEAN_SCRIPT, null)
+            if (tab.desktop) view?.evaluateJavascript(WIDE_PAGE_SCRIPT, null)
             skipYouTubeAds(view, url)
         }
 
@@ -376,4 +379,22 @@ internal fun agent(default: String, desktop: Boolean): String {
     return if (!desktop) plain
     else plain.replace(Regex("""\([^)]*\)"""), "(X11; Linux x86_64)").let { it.replace("(X11; Linux x86_64) Chrome", "(KHTML, like Gecko) Chrome") }
         .replace("Version/4.0 ", "").replace(" Mobile", "")
+}
+
+/** Sites lay themselves out for the width they are told of: a computer's, to get a computer's page. */
+private const val WIDE_PAGE_SCRIPT = """
+    (function() {
+        var meta = document.querySelector('meta[name=viewport]');
+        if (!meta) { meta = document.createElement('meta'); meta.name = 'viewport'; (document.head || document.documentElement).appendChild(meta); }
+        if (meta.getAttribute('content') !== 'width=1280') meta.setAttribute('content', 'width=1280');
+    })();
+"""
+
+/** The same page on the site's address for computers. */
+internal fun desktopAddress(url: String): String {
+    val wide = url.replaceFirst(Regex("""^(https?://)(m|mobile)\."""), "$1www.")
+    // YouTube sends a phone back to its phone site unless asked like this
+    if (!wide.startsWith("https://www.youtube.com") || "app=desktop" in wide) return wide
+    val page = wide.substringBefore('#')
+    return page + (if ('?' in page) "&" else "?") + "app=desktop" + wide.removePrefix(page)
 }

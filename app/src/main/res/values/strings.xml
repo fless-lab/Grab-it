@@ -31,6 +31,7 @@
     <string name="authentication_required">Authentication required</string>
     <string name="back">Back</string>
     <string name="back_10_seconds">Back 10 seconds</string>
+    <string name="back_to_x">Back to %1$s</string>
     <string name="bass">Bass</string>
     <string name="best">Best</string>
     <string name="best_picture">Best picture</string>
@@ -162,6 +163,7 @@
     <string name="move_to_safe_zone">Move to Safe Zone</string>
     <string name="move_up">Move up</string>
     <string name="music">Music</string>
+    <string name="my_downloads">My downloads</string>
     <string name="name">Name</string>
     <string name="name_and_count">%1$s (%2$s)</string>
     <string name="network_blocks_torrents">This network seems to block torrents. Try another Wi-Fi or mobile data.</string>
