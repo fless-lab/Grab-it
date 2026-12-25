@@ -1,5 +1,12 @@
 package com.raouf.grabit.di
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.CoroutineScope
+import com.raouf.grabit.data.updater.AppUpdater
+import com.raouf.grabit.data.updater.AndroidApkFiles
+import com.raouf.grabit.data.updater.AppUpdateChecker
+import com.raouf.grabit.BuildConfig
 import kotlinx.coroutines.flow.first
 import java.io.File
 import javax.inject.Singleton
@@ -65,6 +72,11 @@ interface EngineModule {
         @Singleton
         fun torrents(@ApplicationContext ctx: Context, boot: BootId, prefs: UserPreferences): TorrentEngine =
             TorrentEngine(File(ctx.getExternalFilesDir(null) ?: ctx.filesDir, "torrents"), boot, { prefs.torrentUpload.first() })
+
+        @Provides
+        @Singleton
+        fun appUpdater(checker: AppUpdateChecker, prefs: UserPreferences, files: AndroidApkFiles, clock: Clock): AppUpdater =
+            AppUpdater(BuildConfig.VERSION_NAME, checker::check, prefs, files, clock, CoroutineScope(SupervisorJob() + Dispatchers.Default))
 
         @Provides
         fun clock(): Clock = Clock { System.currentTimeMillis() }

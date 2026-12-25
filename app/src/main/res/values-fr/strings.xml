@@ -12,6 +12,7 @@
     <string name="all">Tout</string>
     <string name="allow">Autoriser</string>
     <string name="allowed">Autorisé</string>
+    <string name="already_downloaded_ready_to_install">Déjà téléchargée, prête à installer. Vos fichiers et vos réglages restent.</string>
     <string name="already_in_your_downloads">déjà dans vos téléchargements</string>
     <string name="already_on_this_phone">Déjà sur ce téléphone</string>
     <string name="already_up_to_date">Déjà à jour</string>
@@ -113,9 +114,11 @@
     <string name="gigabytes">%1$s Go</string>
     <string name="go_back">Revenir</string>
     <string name="grab_the_video">Récupérer la vidéo</string>
+    <string name="grabit_audio">Grab\'it Audio</string>
     <string name="grabit_is_free_without_ads_or">Grab\'it est gratuit, sans pub ni limite</string>
     <string name="grabit_is_locked">Grab\'it est verrouillé</string>
     <string name="grabit_uses">Grab\'it occupe %1$s pour %2$s</string>
+    <string name="grabit_x_is_here">Grab\'it %1$s est là</string>
     <string name="helps_others_find_it">Aide les autres à le trouver</string>
     <string name="history_is_never_kept_whatever_you">L’historique n’est jamais gardé, quel que soit ce choix</string>
     <string name="home">Accueil</string>
@@ -129,6 +132,7 @@
     <string name="language">Langue</string>
     <string name="language_note">De Grab\'it seulement</string>
     <string name="largest_first">Plus gros</string>
+    <string name="later">Plus tard</string>
     <string name="let_grabit_look_for_every_quality">Laisser Grab\'it chercher toutes les qualités</string>
     <string name="light">Clair</string>
     <string name="link">Lien</string>
@@ -161,7 +165,6 @@
     <string name="never">Jamais</string>
     <string name="new_list">Nouvelle liste</string>
     <string name="new_tab">Nouvel onglet</string>
-    <string name="new_version_available">Nouvelle version disponible</string>
     <string name="newest_first">Plus récents</string>
     <string name="newest_video_formats">Formats vidéo récents</string>
     <string name="next">Suivant</string>
@@ -275,6 +278,7 @@
     <string name="skip_the_choice">Sans demander</string>
     <string name="something_went_wrong_with_this_link">Ce lien a posé un problème. Réessayez dans un instant.</string>
     <string name="sort">Trier</string>
+    <string name="sound_added_to_grabit">Son ajouté à Grab\'it</string>
     <string name="sound_and_playback">Son et lecture</string>
     <string name="sound_only">Son seul</string>
     <string name="sound_only_mp3">Son seul, MP3</string>
@@ -352,7 +356,9 @@
     <string name="volume_boost">Renforcer le volume</string>
     <string name="volume_x">Volume %1$s</string>
     <string name="vx_available_tap_to_update">v%1$s disponible. Touchez pour mettre à jour.</string>
+    <string name="vx_didnt_arrive_tap_to_retry">La v%1$s n’est pas arrivée. Touchez pour réessayer.</string>
     <string name="vx_ready_tap_to_install">v%1$s prête. Touchez pour installer.</string>
+    <string name="vx_waits_for_wifi">La v%1$s attend le Wi-Fi. Touchez pour la télécharger maintenant.</string>
     <string name="waiting_for_a_connection_starts_by">En attente d’une connexion. Démarre tout seul.</string>
     <string name="waiting_for_the_charger">En attente du chargeur. Démarre tout seul.</string>
     <string name="waiting_for_the_download">En attente du téléchargement</string>
@@ -367,8 +373,10 @@
     <string name="x_free">%1$s libres</string>
     <string name="x_min">%1$s min</string>
     <string name="x_of_x_chosen">%1$s sur %2$s choisis</string>
+    <string name="x_to_download_your_files_and_settings_stay">%1$s à télécharger. Vos fichiers et vos réglages restent.</string>
     <string name="you_can_add_a_file_from">Vous pouvez ajouter un fichier de votre téléphone : SRT, VTT, ASS ou SSA.</string>
     <string name="you_copied_a_video_link">Vous avez copié un lien vidéo</string>
+    <string name="your_files_and_settings_stay">Vos fichiers et vos réglages restent.</string>
     <string name="your_files_stay_on_the_phone">Vos fichiers restent sur le téléphone.</string>
     <string name="youtube_facebook_and_the_others_apart">YouTube, Facebook et les autres à part</string>
     <plurals name="download_titles">

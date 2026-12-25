@@ -1,8 +1,6 @@
 package com.raouf.grabit.data.updater
 
 import android.os.Build
-import com.raouf.grabit.str
-import com.raouf.grabit.R
 import android.content.Context
 import android.util.Log
 import com.google.gson.Gson
@@ -22,6 +20,8 @@ data class AppUpdate(
     val versionName: String,
     val apkUrl: String,
     val changelog: String,
+    /** 0 when unknown. */
+    val bytes: Long = 0,
 )
 
 /** GitHub Releases API response (only fields we need) */
@@ -35,6 +35,7 @@ private data class GithubRelease(
 private data class GithubAsset(
     val name: String,
     @SerializedName("browser_download_url") val downloadUrl: String,
+    val size: Long = 0,
 )
 
 @Singleton
@@ -98,26 +99,27 @@ class AppUpdateChecker @Inject constructor(
             AppUpdate(
                 versionName = remoteVersion,
                 apkUrl = apkAsset.downloadUrl,
-                changelog = release.body ?: release.name ?: str(R.string.new_version_available),
+                changelog = release.body.orEmpty(),
+                bytes = apkAsset.size,
             )
         } catch (e: Exception) {
             Log.w(TAG, "Update check failed: ${e.message}")
             null
         }
     }
+}
 
-    /** Compare semver strings: "1.2.0" > "1.1.0" */
-    private fun isNewer(remote: String, local: String): Boolean {
-        val r = remote.split(".").mapNotNull { it.toIntOrNull() }
-        val l = local.split(".").mapNotNull { it.toIntOrNull() }
-        for (i in 0 until maxOf(r.size, l.size)) {
-            val rv = r.getOrElse(i) { 0 }
-            val lv = l.getOrElse(i) { 0 }
-            if (rv > lv) return true
-            if (rv < lv) return false
-        }
-        return false
+/** Compare semver strings: "1.2.0" > "1.1.0" */
+internal fun isNewer(remote: String, local: String): Boolean {
+    val r = remote.split(".").mapNotNull { it.toIntOrNull() }
+    val l = local.split(".").mapNotNull { it.toIntOrNull() }
+    for (i in 0 until maxOf(r.size, l.size)) {
+        val rv = r.getOrElse(i) { 0 }
+        val lv = l.getOrElse(i) { 0 }
+        if (rv > lv) return true
+        if (rv < lv) return false
     }
+    return false
 }
 
 private val abis = listOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86")

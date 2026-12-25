@@ -38,9 +38,12 @@ class ShareReceiverActivity : ComponentActivity() {
         }
         // Stays open until the download is scheduled: Android refuses to start one from the background.
         lifecycleScope.launch {
-            if (prefs.quickMode.first() && !isPlaylistUrl(url) && !isTorrentLink(url)) {
-                repository.enqueueLink(url)
-                Toast.makeText(this@ShareReceiverActivity, str(R.string.added_to_grabit), Toast.LENGTH_SHORT).show()
+            // Choosing "Grab'it Audio" already says everything; a list or a torrent still asks which files
+            val soundOnly = intent.component?.className?.endsWith(SOUND_ENTRY) == true
+            if ((soundOnly || prefs.quickMode.first()) && !isPlaylistUrl(url) && !isTorrentLink(url)) {
+                repository.enqueueLink(url, soundOnly)
+                val said = if (soundOnly) R.string.sound_added_to_grabit else R.string.added_to_grabit
+                Toast.makeText(this@ShareReceiverActivity, str(said), Toast.LENGTH_SHORT).show()
             } else {
                 startActivity(
                     Intent(this@ShareReceiverActivity, MainActivity::class.java)
@@ -53,5 +56,10 @@ class ShareReceiverActivity : ComponentActivity() {
             }
             finish()
         }
+    }
+
+    private companion object {
+        /** The second entry of the share sheet, declared in the manifest. */
+        const val SOUND_ENTRY = ".ShareSoundActivity"
     }
 }

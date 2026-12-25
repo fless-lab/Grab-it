@@ -9,7 +9,8 @@ plugins {
 }
 
 // Auto-version from git tag: "v1.2.0" → versionName "1.2.0", versionCode from commit count
-fun gitVersionName(): String =
+// -PasVersion=1.9.9 pretends to be another version, to try the offer of a newer one.
+fun gitVersionName(): String = providers.gradleProperty("asVersion").orNull ?:
     providers.exec { commandLine("git", "describe", "--tags", "--abbrev=0") }
         .standardOutput.asText.get().trim().removePrefix("v").ifBlank { "1.0.0" }
 
@@ -166,6 +167,11 @@ dependencies {
     // Gson
     implementation(libs.gson)
     implementation(libs.okhttp)
+    // Pairing two phones: drawing the QR code, and reading it with the camera
+    implementation(libs.zxing.core)
+    implementation(libs.camerax.camera2)
+    implementation(libs.camerax.lifecycle)
+    implementation(libs.camerax.view)
 
     // Torrents
     implementation(libs.libtorrent4j)

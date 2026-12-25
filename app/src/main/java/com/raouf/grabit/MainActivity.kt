@@ -11,27 +11,17 @@ import androidx.activity.result.contract.ActivityResultContracts
 import android.os.Build
 import android.content.pm.PackageManager
 import android.Manifest
-import android.app.DownloadManager
-import android.content.BroadcastReceiver
 import android.content.ClipboardManager
 import android.content.Intent
-import android.net.Uri
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
@@ -42,21 +32,15 @@ import com.raouf.grabit.domain.model.isPlaylistUrl
 import com.raouf.grabit.engine.host.DownloadScheduler
 import com.raouf.grabit.engine.host.EngineNotifications
 import com.raouf.grabit.data.security.BiometricHelper
-import com.raouf.grabit.data.updater.AppUpdate
-import com.raouf.grabit.data.updater.AppUpdateChecker
+import com.raouf.grabit.data.updater.AppUpdater
 import com.raouf.grabit.ui.lock.AppLock
 import com.raouf.grabit.ui.lock.LockScreen
 import com.raouf.grabit.ui.navigation.GrabitNavGraph
 import com.raouf.grabit.ui.navigation.Routes
 import com.raouf.grabit.ui.theme.GrabitTheme
-import com.raouf.grabit.ui.update.UpdateBanner
-import com.raouf.grabit.ui.update.installApk
-import com.raouf.grabit.ui.update.registerDownloadReceiver
-import com.raouf.grabit.ui.update.startApkDownload
+import com.raouf.grabit.ui.update.UpdateOffer
 import android.widget.Toast
 import dagger.hilt.android.AndroidEntryPoint
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -67,7 +51,7 @@ class MainActivity : FragmentActivity() {
 
     @Inject lateinit var appLock: AppLock
     @Inject lateinit var prefs: UserPreferences
-    @Inject lateinit var updateChecker: AppUpdateChecker
+    @Inject lateinit var updater: AppUpdater
     @Inject lateinit var repository: DownloadRepository
     @Inject lateinit var scheduler: DownloadScheduler
     @Inject lateinit var notifications: EngineNotifications
@@ -78,14 +62,6 @@ class MainActivity : FragmentActivity() {
     private var onboardingDone by mutableStateOf(true)
     private var lockEnabled by mutableStateOf(false)
     private var lastClipboardText: String? = null
-
-    // Auto-update state
-    private var pendingUpdate by mutableStateOf<AppUpdate?>(null)
-    private var updateDownloading by mutableStateOf(false)
-    private var updateReady by mutableStateOf(false)
-    private var updateProgress by mutableFloatStateOf(0f)
-    private var updateDownloadId by mutableLongStateOf(-1L)
-    private var downloadReceiver: BroadcastReceiver? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -104,113 +80,8 @@ class MainActivity : FragmentActivity() {
             prefs.themeMode.collect { themeMode = it }
         }
 
-        // Update check
         // Development builds are not the published app: never offer to replace them
-        if (!BuildConfig.DEBUG) lifecycleScope.launch(Dispatchers.IO) {
-            try {
-                // 1. Check for new version from server
-                val latestUpdate = updateChecker.check()
-
-                // 2. Check if a previously downloaded APK is still valid
-                val savedDownloadId = prefs.pendingUpdateDownloadId.first()
-                val savedVersion = prefs.pendingUpdateVersion.first()
-                var savedApkValid = false
-
-                if (savedDownloadId > 0 && savedVersion.isNotBlank()) {
-                    // Already installed this version? Clear and move on
-                    val currentVersion = packageManager.getPackageInfo(packageName, 0).versionName
-                    if (savedVersion == currentVersion) {
-                        try { getSystemService(DownloadManager::class.java).remove(savedDownloadId) } catch (_: Exception) {}
-                        prefs.clearPendingUpdate()
-                    } else if (latestUpdate != null && latestUpdate.versionName != savedVersion) {
-                        // Newer version exists, discard old APK
-                        try { getSystemService(DownloadManager::class.java).remove(savedDownloadId) } catch (_: Exception) {}
-                        prefs.clearPendingUpdate()
-                    } else {
-                        val dm = getSystemService(DownloadManager::class.java)
-                        val cursor = dm.query(DownloadManager.Query().setFilterById(savedDownloadId))
-                        try {
-                            if (cursor != null && cursor.moveToFirst()) {
-                                val status = cursor.getInt(
-                                    cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS),
-                                )
-                                val localUri = cursor.getString(
-                                    cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_LOCAL_URI),
-                                )
-                                if (status == DownloadManager.STATUS_SUCCESSFUL && localUri != null) {
-                                    // Verify file actually exists on disk
-                                    val file = try {
-                                        java.io.File(Uri.parse(localUri).path!!)
-                                    } catch (_: Exception) { null }
-                                    if (file?.exists() == true) {
-                                        pendingUpdate = AppUpdate(savedVersion, "", "")
-                                        updateDownloadId = savedDownloadId
-                                        updateReady = true
-                                        savedApkValid = true
-                                    } else {
-                                        // File was deleted manually
-                                        try { dm.remove(savedDownloadId) } catch (_: Exception) {}
-                                        prefs.clearPendingUpdate()
-                                    }
-                                } else {
-                                    prefs.clearPendingUpdate()
-                                }
-                            } else {
-                                prefs.clearPendingUpdate()
-                            }
-                        } finally {
-                            cursor?.close()
-                        }
-                    }
-                }
-
-                // 3. If saved APK is still valid, we're done
-                if (savedApkValid) return@launch
-
-                // 4. No valid saved APK, use latest from server
-                val update = latestUpdate ?: return@launch
-                pendingUpdate = update
-
-                val autoUpdateEnabled = prefs.autoUpdate.first()
-                if (!autoUpdateEnabled) return@launch // show banner only
-
-                // 5. Auto-download
-                updateDownloading = true
-                updateDownloadId = startApkDownload(
-                    this@MainActivity, update.apkUrl, update.versionName,
-                )
-                downloadReceiver = registerDownloadReceiver(
-                    this@MainActivity, updateDownloadId,
-                ) {
-                    updateDownloading = false
-                    updateReady = true
-                    lifecycleScope.launch(Dispatchers.IO) {
-                        prefs.setPendingUpdate(updateDownloadId, update.versionName)
-                    }
-                }
-                // Poll progress
-                val dm = getSystemService(DownloadManager::class.java)
-                while (updateDownloading) {
-                    val cursor = dm.query(DownloadManager.Query().setFilterById(updateDownloadId))
-                    try {
-                        if (cursor != null && cursor.moveToFirst()) {
-                            val downloaded = cursor.getLong(
-                                cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR),
-                            )
-                            val total = cursor.getLong(
-                                cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES),
-                            )
-                            if (total > 0) updateProgress = downloaded.toFloat() / total
-                        }
-                    } finally {
-                        cursor?.close()
-                    }
-                    delay(500)
-                }
-            } catch (e: Exception) {
-                android.util.Log.e("MainActivity", "Update check failed", e)
-            }
-        }
+        if (!BuildConfig.DEBUG) lifecycleScope.launch { updater.look() }
 
         // A rotation recreates the activity with the same intent: handle it only once
         if (savedInstanceState == null) handleIntent(intent)
@@ -229,61 +100,8 @@ class MainActivity : FragmentActivity() {
                         val navController = rememberNavController()
                         val startDest = if (onboardingDone) Routes.HOME else Routes.ONBOARDING
 
-                        val banner: @Composable () -> Unit = {
-                        // Sits above the navigation bar, whatever the screen
-                        val update = pendingUpdate
-                        if (update != null) {
-                            UpdateBanner(
-                                visible = true,
-                                downloading = updateDownloading,
-                                ready = updateReady,
-                                versionName = update.versionName,
-                                progress = updateProgress,
-                                onClick = {
-                                    if (updateReady) {
-                                        installApk(this@MainActivity, updateDownloadId)
-                                        // Don't clear pending update here:
-                                        // if install fails (signature mismatch), user can retry next launch
-                                    } else if (!updateDownloading && update.apkUrl.isNotBlank()) {
-                                        // Manual download (auto-update off)
-                                        updateDownloading = true
-                                        lifecycleScope.launch(Dispatchers.IO) {
-                                            updateDownloadId = startApkDownload(
-                                                this@MainActivity, update.apkUrl, update.versionName,
-                                            )
-                                            downloadReceiver = registerDownloadReceiver(
-                                                this@MainActivity, updateDownloadId,
-                                            ) {
-                                                updateDownloading = false
-                                                updateReady = true
-                                                lifecycleScope.launch(Dispatchers.IO) {
-                                                    prefs.setPendingUpdate(updateDownloadId, update.versionName)
-                                                }
-                                            }
-                                            val dm = getSystemService(DownloadManager::class.java)
-                                            while (updateDownloading) {
-                                                val query = DownloadManager.Query().setFilterById(updateDownloadId)
-                                                val cursor = dm.query(query)
-                                                if (cursor != null && cursor.moveToFirst()) {
-                                                    val downloaded = cursor.getLong(
-                                                        cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR),
-                                                    )
-                                                    val total = cursor.getLong(
-                                                        cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES),
-                                                    )
-                                                    if (total > 0) updateProgress = downloaded.toFloat() / total
-                                                    cursor.close()
-                                                }
-                                                delay(500)
-                                            }
-                                        }
-                                    }
-                                },
-                                modifier = Modifier
-                                    .fillMaxWidth(),
-                            )
-                        }
-                        }
+                        // On the main screens only, never over what a shared link opened
+                        val banner: @Composable () -> Unit = { if (onboardingDone) UpdateOffer(updater) }
                         GrabitNavGraph(
                             banner = banner,
                             navController = navController,
@@ -340,13 +158,6 @@ class MainActivity : FragmentActivity() {
         if (isLocked()) askToUnlock()
         notifications.onAppOpened()
         lifecycleScope.launch { scheduler.kick() }
-    }
-
-    override fun onDestroy() {
-        super.onDestroy()
-        downloadReceiver?.let {
-            try { unregisterReceiver(it) } catch (_: Exception) {}
-        }
     }
 
     override fun onNewIntent(intent: Intent) {

@@ -18,6 +18,8 @@ youtubedl = "0.18.1"
 work = "2.10.0"
 gson = "2.11.0"
 okhttp = "4.12.0"
+zxing = "3.5.3"
+camerax = "1.4.1"
 libtorrent4j = "2.1.0-39"
 documentfile = "1.0.1"
 media3 = "1.5.1"
@@ -75,6 +77,10 @@ libtorrent4j-arm = { group = "org.libtorrent4j", name = "libtorrent4j-android-ar
 libtorrent4j-x64 = { group = "org.libtorrent4j", name = "libtorrent4j-android-x86_64", version.ref = "libtorrent4j" }
 libtorrent4j-linux = { group = "org.libtorrent4j", name = "libtorrent4j-linux", version.ref = "libtorrent4j" }
 okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }
+zxing-core = { group = "com.google.zxing", name = "core", version.ref = "zxing" }
+camerax-camera2 = { group = "androidx.camera", name = "camera-camera2", version.ref = "camerax" }
+camerax-lifecycle = { group = "androidx.camera", name = "camera-lifecycle", version.ref = "camerax" }
+camerax-view = { group = "androidx.camera", name = "camera-view", version.ref = "camerax" }
 gson = { group = "com.google.code.gson", name = "gson", version.ref = "gson" }
 
 # Media3 (ExoPlayer)

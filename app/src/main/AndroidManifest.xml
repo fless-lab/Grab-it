@@ -144,6 +144,20 @@
             </intent-filter>
         </activity>
 
+        <!-- The same, for the sound only -->
+        <activity-alias
+            android:name=".ShareSoundActivity"
+            android:targetActivity=".ShareReceiverActivity"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_sound"
+            android:label="@string/grabit_audio">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity-alias>
+
         <!-- Shares files saved outside MediaStore (Android 8 and 9) -->
         <provider
             android:name="androidx.core.content.FileProvider"

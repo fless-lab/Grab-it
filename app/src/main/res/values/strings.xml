@@ -13,6 +13,7 @@
     <string name="all">All</string>
     <string name="allow">Allow</string>
     <string name="allowed">Allowed</string>
+    <string name="already_downloaded_ready_to_install">Already downloaded, ready to install. Your files and settings stay.</string>
     <string name="already_in_your_downloads">already in your downloads</string>
     <string name="already_on_this_phone">Already on this phone</string>
     <string name="already_up_to_date">Already up to date</string>
@@ -114,9 +115,11 @@
     <string name="gigabytes">%1$s GB</string>
     <string name="go_back">Go back</string>
     <string name="grab_the_video">Grab the video</string>
+    <string name="grabit_audio">Grab\'it Audio</string>
     <string name="grabit_is_free_without_ads_or">Grab\'it is free, without ads or limits</string>
     <string name="grabit_is_locked">Grab\'it is locked</string>
     <string name="grabit_uses">Grab\'it uses %1$s for %2$s</string>
+    <string name="grabit_x_is_here">Grab\'it %1$s is here</string>
     <string name="helps_others_find_it">Helps others find it</string>
     <string name="history_is_never_kept_whatever_you">History is never kept, whatever you choose here</string>
     <string name="home">Home</string>
@@ -130,6 +133,7 @@
     <string name="language">Language</string>
     <string name="language_note">Of Grab\'it only</string>
     <string name="largest_first">Largest first</string>
+    <string name="later">Later</string>
     <string name="let_grabit_look_for_every_quality">Let Grab\'it look for every quality</string>
     <string name="light">Light</string>
     <string name="link">Link</string>
@@ -162,7 +166,6 @@
     <string name="never">Never</string>
     <string name="new_list">New list</string>
     <string name="new_tab">New tab</string>
-    <string name="new_version_available">New version available</string>
     <string name="newest_first">Newest first</string>
     <string name="newest_video_formats">Newest video formats</string>
     <string name="next">Next</string>
@@ -276,6 +279,7 @@
     <string name="skip_the_choice">Skip the choice</string>
     <string name="something_went_wrong_with_this_link">Something went wrong with this link. Retry in a moment.</string>
     <string name="sort">Sort</string>
+    <string name="sound_added_to_grabit">Sound added to Grab\'it</string>
     <string name="sound_and_playback">Sound and playback</string>
     <string name="sound_only">Sound only</string>
     <string name="sound_only_mp3">Sound only, MP3</string>
@@ -353,7 +357,9 @@
     <string name="volume_boost">Volume boost</string>
     <string name="volume_x">Volume %1$s</string>
     <string name="vx_available_tap_to_update">v%1$s available. Tap to update.</string>
+    <string name="vx_didnt_arrive_tap_to_retry">v%1$s didn’t arrive. Tap to retry.</string>
     <string name="vx_ready_tap_to_install">v%1$s ready. Tap to install.</string>
+    <string name="vx_waits_for_wifi">v%1$s waits for Wi-Fi. Tap to download it now.</string>
     <string name="waiting_for_a_connection_starts_by">Waiting for a connection. Starts by itself.</string>
     <string name="waiting_for_the_charger">Waiting for the charger. Starts by itself.</string>
     <string name="waiting_for_the_download">Waiting for the download</string>
@@ -368,8 +374,10 @@
     <string name="x_free">%1$s free</string>
     <string name="x_min">%1$s min</string>
     <string name="x_of_x_chosen">%1$s of %2$s chosen</string>
+    <string name="x_to_download_your_files_and_settings_stay">%1$s to download. Your files and settings stay.</string>
     <string name="you_can_add_a_file_from">You can add a file from your phone: SRT, VTT, ASS or SSA.</string>
     <string name="you_copied_a_video_link">You copied a video link</string>
+    <string name="your_files_and_settings_stay">Your files and settings stay.</string>
     <string name="your_files_stay_on_the_phone">Your files stay on the phone.</string>
     <string name="youtube_facebook_and_the_others_apart">YouTube, Facebook and the others apart</string>
     <plurals name="download_titles">

@@ -1,5 +1,6 @@
 package com.raouf.grabit.ui.player
 
+import android.media.AudioManager
 import com.raouf.grabit.str
 import java.io.InputStream
 import java.io.ByteArrayOutputStream
@@ -314,15 +315,13 @@ class PlayerActivity : ComponentActivity() {
         // Create player (no error listener here, added per-mode below)
         val sources = WatchSources(this)
         this.sources = sources
+        val sound = AudioAttributes.Builder().setUsage(C.USAGE_MEDIA)
+            .setContentType(if (isAudioOnly) C.AUDIO_CONTENT_TYPE_MUSIC else C.AUDIO_CONTENT_TYPE_MOVIE).build()
         val player = ExoPlayer.Builder(this, DefaultRenderersFactory(this).setEnableDecoderFallback(true), sources)
             // After catching up with a download, wait for a good while of video rather than stopping every few seconds
             .setLoadControl(DefaultLoadControl.Builder().setBufferDurationsMs(50_000, 50_000, 1_500, if (streaming) 10_000 else 3_000).build())
             // Other apps' sound stops while this plays, and this stops for a call or when headphones are pulled out
-            .setAudioAttributes(
-                AudioAttributes.Builder().setUsage(C.USAGE_MEDIA)
-                    .setContentType(if (isAudioOnly) C.AUDIO_CONTENT_TYPE_MUSIC else C.AUDIO_CONTENT_TYPE_MOVIE).build(),
-                true,
-            )
+            .setAudioAttributes(sound, true)
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(if (streaming) C.WAKE_MODE_NETWORK else C.WAKE_MODE_LOCAL)
             .build().apply {
@@ -360,6 +359,7 @@ class PlayerActivity : ComponentActivity() {
             })
         }
         exoPlayer = player
+        player.addListener(SoundHold(player, sound, getSystemService(AudioManager::class.java)))
         // Buttons, gestures and the notification can't go further than what has arrived
         val shown = WatchedPlayer(player) { watch?.view?.availableMs }
         boost = SoundBoost(player)

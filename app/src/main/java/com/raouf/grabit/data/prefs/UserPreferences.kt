@@ -36,6 +36,8 @@ class UserPreferences @Inject constructor(
         val HIDE_FROM_GALLERY = booleanPreferencesKey("hide_from_gallery")
         val STAY_SIGNED_IN = booleanPreferencesKey("stay_signed_in")
         val SKIPPED_VERSION_TAG = stringPreferencesKey("skipped_version_tag")
+        val UPDATE_LATER_VERSION = stringPreferencesKey("update_later_version")
+        val UPDATE_LATER_UNTIL = longPreferencesKey("update_later_until")
         val AUTO_UPDATE = booleanPreferencesKey("auto_update")
         val WIFI_ONLY = booleanPreferencesKey("wifi_only")
         val MAX_CONCURRENT = intPreferencesKey("max_concurrent")
@@ -174,6 +176,16 @@ class UserPreferences @Inject constructor(
         context.dataStore.edit {
             it[Keys.PENDING_UPDATE_DOWNLOAD_ID] = downloadId
             it[Keys.PENDING_UPDATE_VERSION] = version
+        }
+    }
+
+    /** The version put off with "Later", and until when. */
+    val updateLater: Flow<Pair<String, Long>> = context.dataStore.data.map { (it[Keys.UPDATE_LATER_VERSION] ?: "") to (it[Keys.UPDATE_LATER_UNTIL] ?: 0L) }
+
+    suspend fun setUpdateLater(version: String, until: Long) {
+        context.dataStore.edit {
+            it[Keys.UPDATE_LATER_VERSION] = version
+            it[Keys.UPDATE_LATER_UNTIL] = until
         }
     }
 

@@ -58,10 +58,11 @@ class DownloadRepository @Inject constructor(
     }.await()
 
     /** Queues a bare link in the best quality. Works offline: the title is filled in once the site is reachable. */
-    suspend fun enqueueLink(url: String) = enqueue(
+    suspend fun enqueueLink(url: String, soundOnly: Boolean = false) = enqueue(
         NewDownload(
             url = url, title = url, thumbnail = null, source = VideoSource.fromUrl(url),
-            formatId = Formats.COMPAT_DEFAULT, quality = Formats.BEST, isAudioOnly = false,
+            formatId = if (soundOnly) Formats.AUDIO else Formats.COMPAT_DEFAULT,
+            quality = if (soundOnly) Formats.MP3 else Formats.BEST, isAudioOnly = soundOnly,
         ),
     )
 
