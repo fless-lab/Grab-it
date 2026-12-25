@@ -303,6 +303,7 @@ class DownloadEngine @Inject constructor(
         if (!transition(id, DownloadStatus.EXTRACTING)) return null
         dir.mkdirs()
         guard.restore(dir)
+        guard.begin(dir)
         dao.setWorkDir(id, dir.path)
 
         val backend = backendFor(row)
@@ -310,6 +311,7 @@ class DownloadEngine @Inject constructor(
         if (row.title.isBlank() || row.title == row.url) {
             dao.setInfo(id, prepared.title ?: row.title, row.thumbnail ?: prepared.thumbnail)
         }
+        prepared.kind?.let { dao.setKind(id, Formats.FILE, it.extension.uppercase(), it.isAudio) }
         prepared.note?.let { withContext(Dispatchers.IO) { it.write(dir) } }
         prepared.totalBytes?.let { dao.setBytes(id, row.downloadedBytes, it, row.progress) }
         if (!hasRoom(id, prepared.totalBytes)) {
@@ -507,8 +509,8 @@ class DownloadEngine @Inject constructor(
     private suspend fun save(id: Long, p: BackendEvent.Progress) =
         dao.setBytes(id, p.downloadedBytes, p.totalBytes, p.fraction)
 
-    private fun backendFor(row: DownloadEntity): DownloadBackend =
-        backends.firstOrNull { it.accepts(row.url) } ?: throw IllegalArgumentException("Unsupported URL: ${row.url}")
+    private suspend fun backendFor(row: DownloadEntity): DownloadBackend =
+        backends.firstOrNull { it.accepts(row) } ?: throw IllegalArgumentException("Unsupported URL: ${row.url}")
 
     private fun sourceOf(row: DownloadEntity): VideoSource =
         VideoSource.entries.firstOrNull { it.name == row.source } ?: VideoSource.OTHER

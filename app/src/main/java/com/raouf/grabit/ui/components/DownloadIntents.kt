@@ -1,5 +1,7 @@
 package com.raouf.grabit.ui.components
 
+import com.raouf.grabit.domain.model.FileKind
+import android.webkit.MimeTypeMap
 import com.raouf.grabit.str
 import com.raouf.grabit.R
 import android.app.DownloadManager
@@ -26,11 +28,16 @@ fun shareFile(context: Context, download: Download) {
 }
 
 fun openWith(context: Context, download: Download) {
-    val uri = shareableUri(context, download) ?: return
-    val intent = Intent(Intent.ACTION_VIEW)
-        .setDataAndType(uri, mimeOf(download))
-        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    context.open(Intent.createChooser(intent, str(R.string.open_with)))
+    context.open(Intent.createChooser(viewing(context, download) ?: return, str(R.string.open_with)))
+}
+
+/** In the app the phone uses for this kind of file. */
+fun openFile(context: Context, download: Download) {
+    context.open(viewing(context, download) ?: return)
+}
+
+private fun viewing(context: Context, download: Download): Intent? = shareableUri(context, download)?.let { uri ->
+    Intent(Intent.ACTION_VIEW).setDataAndType(uri, mimeOf(download)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
 }
 
 fun openFolder(context: Context, download: Download) {
@@ -63,7 +70,11 @@ private fun shareableUri(context: Context, download: Download): Uri? {
     else Uri.parse(path)
 }
 
-private fun mimeOf(download: Download) = if (download.isAudioOnly) "audio/*" else "video/*"
+private fun mimeOf(download: Download) = when (download.kind) {
+    FileKind.AUDIO -> "audio/*"
+    FileKind.VIDEO -> "video/*"
+    else -> MimeTypeMap.getSingleton().getMimeTypeFromExtension(download.quality.lowercase()) ?: "application/octet-stream"
+}
 
 private fun Context.open(intent: Intent) {
     try {

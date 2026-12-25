@@ -7,6 +7,8 @@ object Formats {
     /** Stereo first: some players and sharing apps mishandle surround sound. */
     const val COMPAT_SORT = "vcodec:h264,res,channels:2,acodec:m4a"
     const val AUDIO = "ba/b"
+    /** A file fetched as it is, without looking for a video in it. */
+    const val FILE = "file"
     /** Names kept with a download; [com.raouf.grabit.ui.qualityName] shows them. */
     const val BEST = "Best"
     const val MP3 = "Audio MP3"

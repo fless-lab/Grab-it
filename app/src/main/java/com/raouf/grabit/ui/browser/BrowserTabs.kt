@@ -5,6 +5,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.MutableContextWrapper
 import android.graphics.Bitmap
+import android.graphics.Color
 import android.graphics.Canvas
 import android.os.Handler
 import android.os.Looper
@@ -84,6 +85,8 @@ interface PageHost {
     fun onFullscreenEnd()
     fun onLink(url: String)
     fun onMediaFile()
+    /** The page offers a file that isn't a video or music. */
+    fun onFile(url: String)
 }
 
 /**
@@ -275,6 +278,8 @@ class BrowserTabs @Inject constructor(
             if (type.orEmpty().startsWith("video/") || type.orEmpty().startsWith("audio/")) {
                 tab.found(MediaFinder.fromPlayer(url))
                 if (tab === current && tab.media.isNotEmpty()) host?.onMediaFile()
+            } else if (tab === current && url.startsWith("http")) {
+                host?.onFile(url)
             }
         }
     }
@@ -295,6 +300,11 @@ class BrowserTabs @Inject constructor(
             tab.failed = false
             moveTo(view, url)
             if (tab === current) host?.onBar(true)
+        }
+
+        /** Pages that name no colour of their own count on a white one behind their black text. */
+        override fun onPageCommitVisible(view: WebView?, url: String?) {
+            view?.setBackgroundColor(Color.WHITE)
         }
 
         override fun onPageFinished(view: WebView?, url: String?) {

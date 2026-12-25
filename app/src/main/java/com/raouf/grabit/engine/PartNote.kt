@@ -28,6 +28,10 @@ data class PartNote(val durationMs: Long?, val parts: List<Part>) {
         val present = dir.listFiles().orEmpty().filter {
             !it.name.startsWith(".") && FRAGMENT !in it.name && ".temp." !in it.name && it.name.removeSuffix(PART).substringAfterLast('.') !in OTHERS
         }
+        parts.singleOrNull()?.takeIf { it.format == Formats.FILE }?.let { file ->
+            val name = "${file.format}.${file.ext}"
+            return listOf(name + PART, name).map { File(dir, it) }.firstOrNull { it.isFile }?.let(::listOf)
+        }
         // The only file needs no name check: some sites serve videos under made-up extensions.
         if (parts.size == 1) return present.singleOrNull()?.let(::listOf)
         return parts.map { part -> present.find { it.name.removeSuffix(PART).endsWith(".f${part.format}.${part.ext}") } ?: return null }

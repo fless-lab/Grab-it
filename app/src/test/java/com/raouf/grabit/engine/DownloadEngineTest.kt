@@ -73,7 +73,7 @@ class DownloadEngineTest {
         var maxLive = 0
         var maxPerId = 0
         var repairs = 0
-        override fun accepts(url: String) = url.startsWith("http")
+        override suspend fun accepts(item: DownloadEntity) = item.url.startsWith("http")
         override suspend fun prepare(item: DownloadEntity) = prepared
         override suspend fun repair() { repairs++ }
         override suspend fun download(item: DownloadEntity, prepared: Prepared, workDir: File, emit: (BackendEvent) -> Unit): File {

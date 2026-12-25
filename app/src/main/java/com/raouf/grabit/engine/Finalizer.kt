@@ -1,5 +1,7 @@
 package com.raouf.grabit.engine
 
+import com.raouf.grabit.engine.direct.RemoteFile
+import android.webkit.MimeTypeMap
 import android.content.ContentValues
 import android.content.Context
 import android.net.Uri
@@ -107,7 +109,7 @@ class Finalizer @Inject constructor(
             ?: throw IOException("The download folder is no longer accessible")
 
         var dir = root
-        FileNaming.subfolderPath(rootName, source, audio, o.autoSubfolder).forEach { segment ->
+        FileNaming.subfolderPath(rootName, source, audio, o.autoSubfolder, RemoteFile.isMedia(ext)).forEach { segment ->
             dir = childrenNamed(dir, segment).firstOrNull { it.second == Document.MIME_TYPE_DIR }?.first
                 ?: DocumentsContract.createDocument(resolver, dir, Document.MIME_TYPE_DIR, segment)
                 ?: throw IOException("Cannot create folder $segment")
@@ -137,7 +139,7 @@ class Finalizer @Inject constructor(
     private fun createInMediaStore(
         name: String, ext: String, source: VideoSource, audio: Boolean, o: SaveOptions,
     ): String {
-        val folders = FileNaming.subfolderPath(null, source, audio, o.autoSubfolder)
+        val folders = FileNaming.subfolderPath(null, source, audio, o.autoSubfolder, RemoteFile.isMedia(ext))
         val values = ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, "$name.$ext")
             put(MediaStore.MediaColumns.MIME_TYPE, mimeOf(ext))
@@ -153,7 +155,7 @@ class Finalizer @Inject constructor(
         name: String, ext: String, source: VideoSource, audio: Boolean, o: SaveOptions,
     ): String {
         val downloads = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
-        val dir = FileNaming.subfolderPath(null, source, audio, o.autoSubfolder).fold(downloads, ::File)
+        val dir = FileNaming.subfolderPath(null, source, audio, o.autoSubfolder, RemoteFile.isMedia(ext)).fold(downloads, ::File)
         if (!dir.isDirectory && !dir.mkdirs()) throw IOException("Cannot create folder $dir")
         if (o.hideFromGallery) File(dir, NOMEDIA).createNewFile()
         while (true) {
@@ -203,7 +205,7 @@ class Finalizer @Inject constructor(
         "mkv" -> "video/x-matroska"
         "mp3" -> "audio/mpeg"
         "m4a" -> "audio/mp4"
-        else -> OCTET_STREAM
+        else -> MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext.lowercase()) ?: OCTET_STREAM
     }
 
     private companion object {

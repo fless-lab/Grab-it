@@ -56,6 +56,15 @@ class PartialGuard(private val bootId: BootId, private val io: CoroutineContext 
         }
     }
 
+    /** Notes which start of the phone the first bytes belong to: without it, a stop before the first checkpoint would lose them. */
+    suspend fun begin(dir: File) = withContext(io) {
+        try {
+            if (read(dir, RECORD)?.first != bootId.get()) write(dir, emptyList(), RECORD, sync = false)
+        } catch (_: IOException) {
+            // A full disk: the download itself will say so
+        }
+    }
+
     /** Call before resuming. Without a phone restart only fragmented streams go back to their last record. */
     suspend fun restore(dir: File) = withContext(io) {
         // Everything written since the phone started is still there; before that, only what was forced to disk.

@@ -142,7 +142,7 @@ private fun Entry(entry: PlaylistEntry, number: Int, selected: Boolean, here: Bo
         AsyncImage(entry.thumbnail, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
     }
     Column(Modifier.weight(1f)) {
-        Text(if (entry.title == entry.url) str(R.string.title_x, number) else entry.title, style = MaterialTheme.typography.bodyLarge, color = colors.onBackground, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(if (entry.title == entry.url) str(R.string.title_x, number) else entry.title, style = MaterialTheme.typography.titleSmall, color = colors.onBackground, maxLines = 2, overflow = TextOverflow.Ellipsis)
         val notes = listOfNotNull(entry.duration?.let { formatClock(it * 1000) }, str(R.string.already_on_this_phone).takeIf { here })
         if (notes.isNotEmpty()) Text(notes.joinToString(", "), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
     }

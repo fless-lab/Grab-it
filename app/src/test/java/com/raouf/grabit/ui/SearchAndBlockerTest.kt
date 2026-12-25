@@ -1,5 +1,12 @@
 package com.raouf.grabit.ui
 
+import com.raouf.grabit.Words
+import androidx.test.core.app.ApplicationProvider
+import org.junit.Before
+import org.robolectric.annotation.Config
+import org.robolectric.RobolectricTestRunner
+import org.junit.runner.RunWith
+import android.app.Application
 import com.google.gson.JsonParser
 import com.raouf.grabit.data.downloader.VideoExtractor
 import com.raouf.grabit.domain.model.linkIn
@@ -15,7 +22,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], application = Application::class)
 class SearchAndBlockerTest {
+
+    @Before
+    fun language() = Words.start(ApplicationProvider.getApplicationContext())
 
     @Test
     fun linksAreToldFromWords() {

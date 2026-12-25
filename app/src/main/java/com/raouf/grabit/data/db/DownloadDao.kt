@@ -80,6 +80,9 @@ interface DownloadDao {
     @Query("UPDATE downloads SET fileMissing = :missing WHERE id = :id")
     suspend fun setFileMissing(id: Long, missing: Boolean)
 
+    @Query("UPDATE downloads SET formatId = :formatId, quality = :quality, isAudioOnly = :isAudioOnly WHERE id = :id")
+    suspend fun setKind(id: Long, formatId: String, quality: String, isAudioOnly: Boolean)
+
     @Query("UPDATE downloads SET title = :title, thumbnail = :thumbnail WHERE id = :id")
     suspend fun setInfo(id: Long, title: String, thumbnail: String?)
 

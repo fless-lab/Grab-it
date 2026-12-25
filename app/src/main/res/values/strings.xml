@@ -32,6 +32,7 @@
     <string name="best">Best</string>
     <string name="best_picture">Best picture</string>
     <string name="best_version">Best version</string>
+    <string name="billions">%1$sB</string>
     <string name="boost_x">Boost %1$s</string>
     <string name="bright">Bright</string>
     <string name="brightness_x">Brightness %1$s</string>
@@ -144,6 +145,7 @@
     <string name="media_video">%1$s video</string>
     <string name="megabytes">%1$s MB</string>
     <string name="menu">Menu</string>
+    <string name="millions">%1$sM</string>
     <string name="mobile_data_is_never_used_downloads">Mobile data is never used. Downloads wait for Wi-Fi.</string>
     <string name="mobile_site">Mobile site</string>
     <string name="more">More</string>
@@ -166,6 +168,7 @@
     <string name="no_limit">None</string>
     <string name="no_link_found_in_what_you">No link found in what you shared</string>
     <string name="no_music_yet">No music yet.</string>
+    <string name="no_other_file_yet">No other file yet</string>
     <string name="no_videos_yet">No videos yet.</string>
     <string name="none_of_your_downloads_matches_x">None of your downloads matches “%1$s”.</string>
     <string name="not_downloaded_yet">Not downloaded yet</string>
@@ -192,6 +195,7 @@
     <string name="open_the_browser">Open the browser</string>
     <string name="open_with">Open with</string>
     <string name="or_open_a_site_here_and">Or open a site here, and pick the video on the page.</string>
+    <string name="other_files">Others</string>
     <string name="other_site">Other site</string>
     <string name="paste">Paste</string>
     <string name="paste_a_link_or_search">Paste a link or search</string>
@@ -289,13 +293,14 @@
     <string name="the_others_wait_for_their_turn">The others wait for their turn</string>
     <string name="the_picture_could_not_be_saved">The picture could not be saved</string>
     <string name="the_site_refused_the_download_retry">The site refused the download. Retry in a few minutes.</string>
-    <string name="the_site_wants_proof_that_you">The site wants proof that you are a person. Retry later, or sign in to it in Grab\'it’s browser and turn on “Stay signed in”.</string>
+    <string name="the_site_wants_proof_that_you">The site wants to check that you are human. Retry later, or sign in to it in the browser.</string>
     <string name="the_sound_goes_on_when_the">The sound goes on when the screen is off. Music always does.</string>
     <string name="the_video_starts_by_itself_as">The video starts by itself as soon as enough has arrived. %1$s%% is here.</string>
     <string name="the_whole_list">The whole list</string>
     <string name="theme_auto">Same as phone</string>
     <string name="this_content_is_blocked_in_your">This content is blocked in your region.</string>
     <string name="this_content_needs_an_account_sign">This content needs an account. Sign in to the site in Grab\'it’s browser, then retry.</string>
+    <string name="this_content_no_longer_exists">This content no longer exists, or it is private.</string>
     <string name="this_download_was_deleted">This download was deleted.</string>
     <string name="this_file_was_moved_or_deleted">This file was moved or deleted.</string>
     <string name="this_is_not_a_subtitle_file">This is not a subtitle file that Grab\'it can read.</string>
@@ -307,6 +312,7 @@
     <string name="this_phone_cant_play_this_file">This phone can’t play this file.</string>
     <string name="this_phone_doesnt_allow_boosting_the">This phone doesn’t allow boosting the sound.</string>
     <string name="this_quality_is_no_longer_available">This quality is no longer available. Pick another one.</string>
+    <string name="thousands">%1$sK</string>
     <string name="time_left">%1$s left</string>
     <string name="timing">Timing</string>
     <string name="title_x">Title %1$s</string>

@@ -1,5 +1,6 @@
 package com.raouf.grabit.ui.components
 
+import com.raouf.grabit.domain.model.FileKind
 import com.raouf.grabit.plural
 import com.raouf.grabit.R
 import androidx.compose.foundation.background
@@ -44,7 +45,7 @@ fun PlaylistGroupCard(group: DownloadItem.PlaylistGroup, onClick: () -> Unit, mo
                 Modifier.offset(x = 7.dp, y = (-5).dp).size(98.dp, 30.dp).clip(RoundedCornerShape(10.dp))
                     .background(MaterialTheme.colorScheme.outline),
             )
-            GrabThumbnail(group.thumbnail ?: group.downloads.firstNotNullOfOrNull { it.picture }, group.downloads.all { it.isAudioOnly }, arrived = if (done) null else group.overallProgress)
+            GrabThumbnail(group.thumbnail ?: group.downloads.firstNotNullOfOrNull { it.picture }, if (group.downloads.all { it.isAudioOnly }) FileKind.AUDIO else FileKind.VIDEO, arrived = if (done) null else group.overallProgress)
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {

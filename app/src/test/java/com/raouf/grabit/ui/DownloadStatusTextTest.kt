@@ -38,7 +38,7 @@ class DownloadStatusTextTest {
         val live = LiveProgress(1, 0.42f, 42, 100, 2L shl 20, 125)
         val line = statusLine(base.copy(status = DownloadStatus.DOWNLOADING), live, 0)
         assertTrue(line.text.startsWith("42% at 2"))
-        assertEquals("2 min 5 s left", line.trailing)
+        assertEquals("3 min left", line.trailing)
         assertEquals(0.42f, line.fraction!!, 0f)
     }
 

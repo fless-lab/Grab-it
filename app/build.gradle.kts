@@ -157,6 +157,7 @@ dependencies {
 
     // Gson
     implementation(libs.gson)
+    implementation(libs.okhttp)
 
     // Testing
     testImplementation(libs.junit)

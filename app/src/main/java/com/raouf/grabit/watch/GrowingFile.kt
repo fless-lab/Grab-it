@@ -1,5 +1,6 @@
 package com.raouf.grabit.watch
 
+import com.raouf.grabit.engine.direct.Journal
 import com.raouf.grabit.engine.PartNote
 import java.io.Closeable
 import java.io.File
@@ -8,14 +9,20 @@ import java.io.RandomAccessFile
 
 /** Reads anywhere in the bytes present so far. */
 internal interface Bytes {
+    /** What is there from the beginning on. */
     val size: Long
+
+    /** The end is fetched early instead of last. */
+    val endComesEarly: Boolean get() = false
+
+    fun has(position: Long, count: Int): Boolean = position + count <= size
 
     /** Returns how many bytes were read, 0 when there are none at [position] yet. */
     fun read(position: Long, into: ByteArray, offset: Int, length: Int): Int
 
     /** Exactly [count] bytes, or null while they aren't all there. */
     fun at(position: Long, count: Int): ByteArray? {
-        if (count < 0 || position < 0 || position + count > size) return null
+        if (count < 0 || position < 0 || !has(position, count)) return null
         val bytes = ByteArray(count)
         var done = 0
         while (done < count) {
@@ -52,19 +59,45 @@ internal class GrowingFile(file: File) : Bytes, Closeable {
     /** The download threw this file away: what it writes now is elsewhere. */
     val lost: Boolean get() = !complete && part?.isFile != true
 
-    override val size: Long @Synchronized get() = if (closed) 0 else access.length()
+    // A file fetched in several places at once is longer than what can be read of it
+    private var spans = Journal.doneOf(file)
+    private var spansReadAt = System.nanoTime()
+
+    override val endComesEarly: Boolean get() = spans != null
+
+    /** Where the bytes that follow [position] without a hole stop. */
+    private fun endAfter(position: Long): Long {
+        val length = access.length()
+        if (spans == null || complete) return length
+        val now = System.nanoTime()
+        if (now - spansReadAt > SPANS_NS) {
+            spansReadAt = now
+            spans = Journal.doneOf(finished) ?: spans
+        }
+        return minOf(length, spans?.find { position >= it.start && position < it.end }?.end ?: 0)
+    }
+
+    override val size: Long @Synchronized get() = if (closed) 0 else endAfter(0)
+
+    @Synchronized
+    override fun has(position: Long, count: Int): Boolean = !closed && position + count <= endAfter(position)
 
     @Synchronized
     override fun read(position: Long, into: ByteArray, offset: Int, length: Int): Int {
         if (closed) throw IOException("Closed")
-        if (position >= access.length()) return 0
+        val left = endAfter(position) - position
+        if (left <= 0) return 0
         access.seek(position)
-        return access.read(into, offset, length).coerceAtLeast(0)
+        return access.read(into, offset, minOf(length.toLong(), left).toInt()).coerceAtLeast(0)
     }
 
     @Synchronized
     override fun close() {
         closed = true
         access.close()
+    }
+
+    private companion object {
+        const val SPANS_NS = 400_000_000L
     }
 }

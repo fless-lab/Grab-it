@@ -1,5 +1,6 @@
 package com.raouf.grabit.ui.search
 
+import com.raouf.grabit.Words
 import androidx.annotation.StringRes
 import com.raouf.grabit.str
 import com.raouf.grabit.R
@@ -174,8 +175,8 @@ internal fun clock(seconds: Long): String {
 
 internal fun shortCount(n: Long): String = when {
     n < 1_000 -> "$n"
-    n < 1_000_000 -> "${n / 1_000}K"
-    n < 10_000_000 -> String.format(Locale.ROOT, "%.1fM", n / 100_000 / 10.0)
-    n < 1_000_000_000 -> "${n / 1_000_000}M"
-    else -> String.format(Locale.ROOT, "%.1fB", n / 100_000_000 / 10.0)
+    n < 1_000_000 -> str(R.string.thousands, "${n / 1_000}")
+    n < 10_000_000 -> str(R.string.millions, "%.1f".format(Words.locale, n / 100_000 / 10.0))
+    n < 1_000_000_000 -> str(R.string.millions, "${n / 1_000_000}")
+    else -> str(R.string.billions, "%.1f".format(Words.locale, n / 100_000_000 / 10.0))
 }

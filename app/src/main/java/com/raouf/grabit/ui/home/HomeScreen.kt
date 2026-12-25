@@ -1,5 +1,7 @@
 package com.raouf.grabit.ui.home
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import com.raouf.grabit.plural
 import com.raouf.grabit.str
 import com.raouf.grabit.R
@@ -159,7 +161,7 @@ fun HomeScreen(
             val newest = coming.firstOrNull()?.key
             LaunchedEffect(newest) { if (newest != null) listState.animateScrollToItem(0) }
             LazyColumn(state = listState, contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                item(key = "filters") { Filters(filter, viewModel::setFilter, sort, viewModel::setSort) }
+                item(key = "filters") { Filters(HomeFilter.entries.filter { it != HomeFilter.OTHERS || library.hasOthers || it == filter }, filter, viewModel::setFilter, sort, viewModel::setSort) }
                 val (stopped, moving) = coming.partition { item -> item.files.all { it.status == DownloadStatus.FAILED } }
                 if (moving.isNotEmpty()) {
                     val files = moving.flatMap { it.files }
@@ -220,10 +222,10 @@ private fun Header(lookingFor: String?, onLookFor: (String?) -> Unit, onSafeZone
 }
 
 @Composable
-private fun Filters(filter: HomeFilter, onFilter: (HomeFilter) -> Unit, sort: HomeSort, onSort: (HomeSort) -> Unit) {
+private fun Filters(shown: List<HomeFilter>, filter: HomeFilter, onFilter: (HomeFilter) -> Unit, sort: HomeSort, onSort: (HomeSort) -> Unit) {
     var sorting by remember { mutableStateOf(false) }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        HomeFilter.entries.forEach {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) { shown.forEach {
             FilterChip(
                 it == filter, { onFilter(it) }, { Text(str(it.label), style = MaterialTheme.typography.labelLarge) }, shape = RoundedCornerShape(12.dp),
                 border = null,
@@ -232,8 +234,7 @@ private fun Filters(filter: HomeFilter, onFilter: (HomeFilter) -> Unit, sort: Ho
                     selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer, selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
                 ),
             )
-        }
-        Spacer(Modifier.weight(1f))
+        } }
         Box {
             IconButton({ sorting = true }) { Icon(Icons.AutoMirrored.Rounded.Sort, str(R.string.sort), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
             DropdownMenu(sorting, { sorting = false }) {

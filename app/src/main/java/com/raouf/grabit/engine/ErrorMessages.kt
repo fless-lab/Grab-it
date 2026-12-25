@@ -15,6 +15,7 @@ fun errorMessage(kind: String?): String = when (ErrorKind.entries.firstOrNull { 
     ErrorKind.LOGIN_REQUIRED -> str(R.string.this_content_needs_an_account_sign)
     ErrorKind.GEO -> str(R.string.this_content_is_blocked_in_your)
     ErrorKind.UNSUPPORTED -> str(R.string.this_link_isnt_supported)
+    ErrorKind.NOT_FOUND -> str(R.string.this_content_no_longer_exists)
     ErrorKind.FORMAT_UNAVAILABLE -> str(R.string.this_quality_is_no_longer_available)
     ErrorKind.STORAGE ->
         if (Build.VERSION.SDK_INT in 1..Build.VERSION_CODES.P) {

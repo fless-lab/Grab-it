@@ -55,6 +55,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -100,7 +101,11 @@ fun DownloadListItem(
             download = download,
             live = live,
             onClick = {
-                if (completed && !download.fileMissing && download.filePath != null) onPlay(download) else showDetails = true
+                when {
+                    !completed || download.fileMissing || download.filePath == null -> showDetails = true
+                    download.kind.isMedia -> onPlay(download)
+                    else -> openFile(context, download)
+                }
             },
             onWatch = { onWatch(download) },
             onMainAction = {
@@ -124,13 +129,13 @@ fun DownloadListItem(
                     Item(Icons.AutoMirrored.Rounded.OpenInNew, str(R.string.open_with)) { openWith(context, download) }
                     Item(Icons.Rounded.FolderOpen, str(R.string.open_folder)) { openFolder(context, download) }
                 }
-                if (!download.isHidden) Item(Icons.AutoMirrored.Rounded.PlaylistAdd, str(R.string.add_to_a_list)) { addToList = true }
+                if (!download.isHidden && download.kind.isMedia) Item(Icons.AutoMirrored.Rounded.PlaylistAdd, str(R.string.add_to_a_list)) { addToList = true }
                 if (download.isHidden) {
                     Item(Icons.Rounded.LockOpen, str(R.string.take_out_of_safe_zone)) { actions.unhide(download.id) }
                 } else if (completed) {
                     Item(Icons.Rounded.Lock, str(R.string.move_to_safe_zone)) { actions.hide(download.id) }
                 }
-                if (!completed) Item(Icons.Rounded.PlayArrow, if (download.isAudioOnly) str(R.string.listen_now) else str(R.string.watch_now)) { onWatch(download) }
+                if (!completed && download.kind.isMedia) Item(Icons.Rounded.PlayArrow, if (download.isAudioOnly) str(R.string.listen_now) else str(R.string.watch_now)) { onWatch(download) }
                 if (completed) Item(Icons.Rounded.Download, str(R.string.download_again)) { actions.redownload(download) }
                 Item(Icons.Rounded.ContentCopy, str(R.string.copy_link)) { copyText(context, str(R.string.link), download.url) }
                 Item(Icons.Rounded.Info, str(R.string.details)) { showDetails = true }
@@ -206,8 +211,8 @@ private fun DownloadCard(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         GrabThumbnail(
-            download.picture, download.isAudioOnly, arrived = if (finished) null else (status.fraction ?: download.progress),
-            onPlay = onWatch.takeIf { !finished },
+            download.picture, download.kind, arrived = if (finished) null else (status.fraction ?: download.progress),
+            onPlay = onWatch.takeIf { !finished && download.kind.isMedia },
         )
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
@@ -235,12 +240,13 @@ private fun DownloadCard(
                     status.text,
                     style = MaterialTheme.typography.labelMedium,
                     color = colorOf(status.tone),
-                    maxLines = if (status.tone == StatusTone.ERROR) 5 else 2,
+                    maxLines = if (status.tone == StatusTone.ERROR) 5 else if (status.trailing != null) 1 else 2,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
+                    // The speed is always whole; the time left takes what remains
+                    modifier = if (status.trailing == null) Modifier.weight(1f) else Modifier,
                 )
                 status.trailing?.let {
-                    Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(it, Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.End)
                 }
             }
         }

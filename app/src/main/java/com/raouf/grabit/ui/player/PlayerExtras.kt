@@ -79,7 +79,7 @@ class SoundBoost(private val player: ExoPlayer) : Player.Listener {
 /** One entry of what plays now and next. */
 data class QueueItem(val id: Long, val path: String, val title: String, val thumbnail: String?, val url: String, val audio: Boolean)
 
-private fun Download.playable() = status == DownloadStatus.COMPLETED && !filePath.isNullOrEmpty()
+private fun Download.playable() = kind.isMedia && status == DownloadStatus.COMPLETED && !filePath.isNullOrEmpty()
 
 private fun Download.toQueueItem() = QueueItem(id, filePath.orEmpty(), title, picture, url, isAudioOnly)
 

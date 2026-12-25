@@ -56,7 +56,7 @@ class DownloadSchedulerTest {
     private val notifications = EngineNotifications(ctx, dao)
     private var body: suspend () -> Unit = {}
     private val backend = object : DownloadBackend {
-        override fun accepts(url: String) = true
+        override suspend fun accepts(item: DownloadEntity) = true
         override suspend fun prepare(item: DownloadEntity) = Prepared()
         override suspend fun download(item: DownloadEntity, prepared: Prepared, workDir: File, emit: (BackendEvent) -> Unit): File {
             body()

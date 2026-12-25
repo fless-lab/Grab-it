@@ -23,6 +23,10 @@ fun formatDuration(seconds: Long): String = when {
     else -> "$seconds s"
 }
 
+/** An estimate: seconds only matter near the end. */
+fun formatTimeLeft(seconds: Long): String =
+    if (seconds in 60 until 3600) "${(seconds + 59) / 60} min" else formatDuration(seconds)
+
 /** What was asked for, as kept with the download, in the user's language. */
 fun qualityName(kept: String): String = when (kept) {
     "", Formats.BEST -> str(R.string.best)

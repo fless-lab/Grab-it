@@ -25,8 +25,8 @@ class MediaBackend @Inject constructor(
     private val sessions: SiteSessions,
 ) : DownloadBackend {
 
-    override fun accepts(url: String): Boolean =
-        url.startsWith("http://", ignoreCase = true) || url.startsWith("https://", ignoreCase = true)
+    override suspend fun accepts(item: DownloadEntity): Boolean =
+        item.url.startsWith("http://", ignoreCase = true) || item.url.startsWith("https://", ignoreCase = true)
 
     /** Downloads that turned out to need the account the user is signed in to. */
     private val signedIn = ConcurrentHashMap<Long, SiteSession>()

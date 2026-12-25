@@ -22,9 +22,10 @@ object FileNaming {
         source: VideoSource,
         isAudioOnly: Boolean,
         autoSubfolder: Boolean,
+        isMedia: Boolean = true,
     ): List<String> = buildList {
         if (!pickedTreeName.equals(ROOT, ignoreCase = true)) add(ROOT)
-        if (autoSubfolder) add(if (isAudioOnly) "Audio" else source.folder)
+        if (autoSubfolder) add(if (!isMedia) "Files" else if (isAudioOnly) "Audio" else source.folder)
     }
 
     // Filesystems cap names at 255 bytes, which non-Latin titles reach well before 120 characters.

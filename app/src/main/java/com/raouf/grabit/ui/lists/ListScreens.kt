@@ -226,7 +226,7 @@ fun ListDetailScreen(onBack: () -> Unit, onPlay: (Download, listId: Long, shuffl
     var renaming by rememberSaveable { mutableStateOf(false) }
     var deleting by rememberSaveable { mutableStateOf(false) }
     var adding by rememberSaveable { mutableStateOf(false) }
-    fun playable(file: Download) = file.status == DownloadStatus.COMPLETED && !file.fileMissing && file.filePath != null
+    fun playable(file: Download) = file.kind.isMedia && file.status == DownloadStatus.COMPLETED && !file.fileMissing && file.filePath != null
 
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         TopAppBar(

@@ -45,6 +45,17 @@ class ErrorClassifierTest {
     fun geo() = check(ErrorKind.GEO, "This video is not available in your country", "geo restricted")
 
     @Test
+    fun missingContentIsNotAPassingProblem() {
+        check(
+            ErrorKind.NOT_FOUND, "ERROR: [youtube:tab] PL1: YouTube said: The playlist does not exist.",
+            "ERROR: [youtube] a: Video unavailable", "ERROR: [vimeo] 1: Unable to download webpage: HTTP Error 404: Not Found",
+        )
+        check(ErrorKind.EXPIRED, "ERROR: [youtube] a: Video unavailable. This content isn't available, try again later. The current session has been rate-limited by YouTube")
+        check(ErrorKind.GEO, "ERROR: [youtube] a: Video unavailable. The uploader has not made this video available in your country")
+        check(ErrorKind.LOGIN_REQUIRED, "ERROR: [youtube] a: Private video. Sign in if you've been granted access to this video")
+    }
+
+    @Test
     fun unsupported() = check(ErrorKind.UNSUPPORTED, "Unsupported URL: https://x.y", "No suitable extractor")
 
     @Test
@@ -92,7 +103,7 @@ class ErrorClassifierTest {
             listOf(after(5_000), after(30_000), fail),
             (1..3).map { ErrorPolicy.decide(ErrorKind.UNKNOWN, it) },
         )
-        listOf(ErrorKind.BOT_CHECK, ErrorKind.UNSUPPORTED, ErrorKind.ENGINE).forEach { kind ->
+        listOf(ErrorKind.BOT_CHECK, ErrorKind.UNSUPPORTED, ErrorKind.NOT_FOUND, ErrorKind.ENGINE).forEach { kind ->
             assertEquals(listOf(update, fail), (1..2).map { ErrorPolicy.decide(kind, it) })
         }
         assertEquals(

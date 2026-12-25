@@ -323,6 +323,11 @@ interface de moteur commune (préparer, télécharger, arrêter, reprendre). Tro
 
 1. **Médias** : yt-dlp, fragments en parallèle, playlists, lives.
 2. **Fichiers directs** : HTTP(S) multi-connexions, reprise, miroirs, somme de contrôle si fournie.
+   *Fait le 2026-12-25* (`engine/direct/`) : jusqu'à 8 connexions, moins si le serveur refuse ; le début arrive d'abord,
+   puis la fin (index de certains MP4), pour regarder pendant le téléchargement ; `.pieces` note les morceaux présents
+   (reprise après arrêt de l'app, seulement ce qui est forcé sur disque après une coupure de courant) ; fichier changé
+   sur le serveur = on recommence ; limite de vitesse commune à toutes les connexions. Tous types de fichiers, rangés
+   dans `Files`, filtre « Autres ». *Pas fait : miroirs.*
 3. **Torrent** : libtorrent ; magnets et `.torrent`, choix des fichiers, DHT/PEX/trackers/UPnP, téléchargement
    séquentiel pour lire pendant le téléchargement, limites d'envoi et de partage réglables.
 

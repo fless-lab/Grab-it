@@ -114,6 +114,7 @@ fun BrowserScreen(
             }
             override fun onLink(url: String) { link = url }
             override fun onMediaFile() { showMedia = true }
+            override fun onFile(url: String) = onDownloadMedia(url, tab.url, "")
         }
         tabs.host = host
         onDispose {

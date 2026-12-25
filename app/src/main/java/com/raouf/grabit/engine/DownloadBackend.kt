@@ -16,7 +16,11 @@ data class Prepared(
     val shares: Map<String, Double> = emptyMap(),
     val note: PartNote? = null,
     val format: String? = null,
+    /** Set when a bare link turned out to be a file. */
+    val kind: FoundKind? = null,
 )
+
+data class FoundKind(val extension: String, val isAudio: Boolean)
 
 sealed interface BackendEvent {
     data class Progress(
@@ -35,7 +39,8 @@ sealed interface BackendEvent {
  * the work dir, so that calling [download] again resumes.
  */
 interface DownloadBackend {
-    fun accepts(url: String): Boolean
+    /** May ask the site when the link alone doesn't tell. */
+    suspend fun accepts(item: DownloadEntity): Boolean
 
     suspend fun prepare(item: DownloadEntity): Prepared
 

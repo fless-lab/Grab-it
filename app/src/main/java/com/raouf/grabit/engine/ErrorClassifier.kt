@@ -21,14 +21,15 @@ object ErrorClassifier {
         ),
         ErrorKind.BOT_CHECK to listOf("not a bot"),
         ErrorKind.GEO to listOf(
-            "not available in your country", "geo restricted", "geo-restricted", "available in your location",
+            "available in your country", "geo restricted", "geo-restricted", "available in your location",
         ),
         ErrorKind.FORMAT_UNAVAILABLE to listOf("requested format is not available"),
         ErrorKind.UNSUPPORTED to listOf("unsupported url", "no suitable extractor"),
         ErrorKind.LOGIN_REQUIRED to listOf(
             "video is private", "private video", "confirm your age", "login required", "log in", "cookies",
         ),
-        ErrorKind.EXPIRED to listOf("http error 403", "http error 410"),
+        ErrorKind.EXPIRED to listOf("http error 403", "http error 410", "http error 429", "rate-limited", "try again later"),
+        ErrorKind.NOT_FOUND to listOf("does not exist", "video unavailable", "video is unavailable", "no longer available", "has been removed", "been deleted", "http error 404"),
         ErrorKind.ENGINE to listOf("failed to initialize", "ffmpeg not found", "ffprobe and ffmpeg not found"),
     )
 
@@ -58,7 +59,7 @@ object ErrorPolicy {
         ErrorKind.STORAGE -> RetryDecision.WaitFor(WaitReason.STORAGE)
         ErrorKind.EXPIRED -> backoff(expiredDelays, attempt)
         ErrorKind.UNKNOWN -> backoff(unknownDelays, attempt)
-        ErrorKind.BOT_CHECK, ErrorKind.UNSUPPORTED, ErrorKind.ENGINE ->
+        ErrorKind.BOT_CHECK, ErrorKind.UNSUPPORTED, ErrorKind.NOT_FOUND, ErrorKind.ENGINE ->
             if (attempt <= 1) RetryDecision.RetryAfterEngineUpdate else RetryDecision.Fail
         ErrorKind.FORMAT_UNAVAILABLE ->
             if (attempt <= 1) RetryDecision.RetryAfter(0, fallbackFormat = Formats.COMPAT_DEFAULT) else RetryDecision.Fail

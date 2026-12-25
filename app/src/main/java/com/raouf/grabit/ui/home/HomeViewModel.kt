@@ -1,5 +1,6 @@
 package com.raouf.grabit.ui.home
 
+import com.raouf.grabit.domain.model.FileKind
 import androidx.annotation.StringRes
 import com.raouf.grabit.str
 import com.raouf.grabit.R
@@ -21,13 +22,21 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 enum class HomeFilter(@StringRes val label: Int, @StringRes val none: Int) {
-    ALL(R.string.all, R.string.nothing_yet), VIDEOS(R.string.videos, R.string.no_videos_yet), MUSIC(R.string.music, R.string.no_music_yet)
+    ALL(R.string.all, R.string.nothing_yet), VIDEOS(R.string.videos, R.string.no_videos_yet), MUSIC(R.string.music, R.string.no_music_yet),
+    OTHERS(R.string.other_files, R.string.no_other_file_yet);
+
+    fun keeps(download: Download): Boolean = when (this) {
+        ALL -> true
+        VIDEOS -> download.kind == FileKind.VIDEO
+        MUSIC -> download.kind == FileKind.AUDIO
+        OTHERS -> !download.kind.isMedia
+    }
 }
 
 enum class HomeSort(@StringRes val label: Int) { NEWEST(R.string.newest_first), NAME(R.string.by_name), SIZE(R.string.largest_first) }
 
 /** What is still on its way, and what is on the phone. */
-data class Library(val coming: List<DownloadItem>, val here: List<DownloadItem>) {
+data class Library(val coming: List<DownloadItem>, val here: List<DownloadItem>, val hasOthers: Boolean = false) {
     val isEmpty get() = coming.isEmpty() && here.isEmpty()
 }
 
@@ -68,9 +77,9 @@ class HomeViewModel @Inject constructor(
 
     /** null until the database has answered, so that the empty state does not flash. */
     val library = combine(repository.observeAll(), filter, sort) { downloads, filter, sort ->
-        val kept = downloads.filter { filter == HomeFilter.ALL || it.isAudioOnly == (filter == HomeFilter.MUSIC) }
+        val kept = downloads.filter(filter::keeps)
         val (here, coming) = groupDownloads(kept).partition { it.isHere }
-        Library(coming, sorted(here, sort))
+        Library(coming, sorted(here, sort), downloads.any { !it.kind.isMedia })
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     val engineBroken = gate.ready.map { it == false }

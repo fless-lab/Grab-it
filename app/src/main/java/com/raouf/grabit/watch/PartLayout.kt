@@ -54,6 +54,7 @@ private fun mp4Layout(file: Bytes): Layout? {
     var tracks: ByteArray? = null
     var length: Long? = null
     var found = false
+    var filmEnd: Long? = null
     while (true) {
         val box = file.boxAt(position) ?: return null
         when (box.name) {
@@ -62,6 +63,7 @@ private fun mp4Layout(file: Bytes): Layout? {
                 if (moov.box("mvex") != null) tracks = moov
                 length = moov.box("mvhd")?.let(::lengthOf)
                 found = true
+                if (filmEnd != null) return if (tracks == null) Layout.Ready(length, filmEnd) else Layout.NeedsTheEnd
             }
             "sidx" -> {
                 val sidx = file.at(position, box.size.toIntOrMax()) ?: return null
@@ -70,7 +72,11 @@ private fun mp4Layout(file: Bytes): Layout? {
                 if (tracks != null && entries > 1) return Layout.Ready(length)
             }
             "moof" -> return tracks?.let { Layout.Pieces(FragmentIndex(file, it, position)) } ?: Layout.NeedsTheEnd
-            "mdat" -> if (tracks == null) return if (found) Layout.Ready(length, (position + box.size).takeIf { box.size >= 8 }) else Layout.NeedsTheEnd
+            "mdat" -> if (tracks == null) when {
+                found -> return Layout.Ready(length, (position + box.size).takeIf { box.size >= 8 })
+                file.endComesEarly -> filmEnd = position + box.size
+                else -> return Layout.NeedsTheEnd
+            }
         }
         if (box.size < 8) return Layout.NeedsTheEnd
         position += box.size

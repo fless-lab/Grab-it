@@ -1,5 +1,6 @@
 package com.raouf.grabit.domain.model
 
+import com.raouf.grabit.engine.Formats
 import com.raouf.grabit.str
 import com.raouf.grabit.R
 
@@ -36,8 +37,15 @@ data class Download(
     /** The page a direct media address was found on; some sites refuse the address without it. */
     val referer: String? = null,
 ) {
+    /** Files kept as they are have their extension for a quality. */
+    val kind: FileKind get() = when {
+        isAudioOnly -> FileKind.AUDIO
+        formatId == Formats.FILE -> FileKind.of(quality)
+        else -> FileKind.VIDEO
+    }
+
     /** The site's own picture, or the file itself once it is here: a frame is then taken from it. */
-    val picture: String? get() = thumbnail ?: filePath?.takeIf { !isAudioOnly && !fileMissing && status == DownloadStatus.COMPLETED }
+    val picture: String? get() = thumbnail ?: filePath?.takeIf { (kind == FileKind.VIDEO || kind == FileKind.IMAGE) && !fileMissing && status == DownloadStatus.COMPLETED }
 
     val siteName: String get() = if (source != VideoSource.OTHER) source.displayName else siteNameOf(url)
 }

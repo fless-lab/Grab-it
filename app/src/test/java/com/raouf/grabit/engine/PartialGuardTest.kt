@@ -53,6 +53,17 @@ class PartialGuardTest {
     }
 
     @Test
+    fun aStopBeforeTheFirstCheckpointLosesNothing() = runTest {
+        guard.begin(tmp.root)
+        file("5.mp4.part").writeBytes(good)
+        guard.restore(tmp.root)
+        assertArrayEquals(good, file("5.mp4.part").readBytes())
+        boot = "2"
+        guard.restore(tmp.root)
+        assertFalse(file("5.mp4.part").exists())
+    }
+
+    @Test
     fun streamCompletedAfterTheCheckpointGoesBackToPartial() = runTest {
         file("5.f137.mp4.part").writeBytes(good)
         guard.checkpoint(tmp.root, live = true)

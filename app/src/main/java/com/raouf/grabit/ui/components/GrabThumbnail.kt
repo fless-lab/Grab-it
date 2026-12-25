@@ -1,5 +1,12 @@
 package com.raouf.grabit.ui.components
 
+import com.raouf.grabit.domain.model.FileKind
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.FolderZip
+import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.automirrored.rounded.InsertDriveFile
 import com.raouf.grabit.str
 import com.raouf.grabit.R
 import androidx.compose.ui.graphics.Color
@@ -41,18 +48,18 @@ private val colourless = ColorFilter.colorMatrix(
  * right, as far as the file has arrived. [arrived] is null once the file is complete.
  */
 @Composable
-fun GrabThumbnail(url: String?, audio: Boolean, modifier: Modifier = Modifier, arrived: Float? = null, onPlay: (() -> Unit)? = null) {
+fun GrabThumbnail(url: String?, kind: FileKind, modifier: Modifier = Modifier, arrived: Float? = null, onPlay: (() -> Unit)? = null) {
     val part by animateFloatAsState(arrived?.coerceIn(0f, 1f) ?: 1f, label = "arrived")
     val edge = MaterialTheme.colorScheme.primary
     val filled = MaterialTheme.colorScheme.secondaryContainer
     Box(
         modifier.size(width = 112.dp, height = 63.dp).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
-            .then(if (onPlay != null) Modifier.clickable(onClickLabel = if (audio) str(R.string.listen_now) else str(R.string.watch_now), onClick = onPlay) else Modifier),
+            .then(if (onPlay != null) Modifier.clickable(onClickLabel = if (kind == FileKind.AUDIO) str(R.string.listen_now) else str(R.string.watch_now), onClick = onPlay) else Modifier),
         contentAlignment = Alignment.Center,
     ) {
         // Shown when there is no picture, or until it is loaded
         Box(Modifier.matchParentSize().drawWithContent { if (arrived != null) drawRect(filled, size = Size(size.width * part, size.height)) })
-        if (onPlay == null) Icon(if (audio) Icons.Rounded.MusicNote else Icons.Rounded.Movie, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (onPlay == null) Icon(kind.icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         if (url != null) {
             if (arrived != null) {
                 AsyncImage(url, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop, colorFilter = colourless)
@@ -74,4 +81,14 @@ fun GrabThumbnail(url: String?, audio: Boolean, modifier: Modifier = Modifier, a
             Icon(Icons.Rounded.PlayArrow, null, Modifier.size(20.dp), tint = Color.White)
         }
     }
+}
+
+val FileKind.icon: ImageVector get() = when (this) {
+    FileKind.VIDEO -> Icons.Rounded.Movie
+    FileKind.AUDIO -> Icons.Rounded.MusicNote
+    FileKind.IMAGE -> Icons.Rounded.Image
+    FileKind.ARCHIVE -> Icons.Rounded.FolderZip
+    FileKind.APP -> Icons.Rounded.Apps
+    FileKind.DOCUMENT -> Icons.Rounded.Description
+    FileKind.OTHER -> Icons.AutoMirrored.Rounded.InsertDriveFile
 }

@@ -1,5 +1,11 @@
 package com.raouf.grabit.data.downloader
 
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.supervisorScope
+import kotlinx.coroutines.async
+import com.raouf.grabit.engine.direct.FoundFile
+import com.raouf.grabit.engine.direct.DirectBackend
+import com.raouf.grabit.domain.model.VideoFormat
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.raouf.grabit.watch.OnlineStream
@@ -38,12 +44,14 @@ class VideoExtractor @Inject constructor(
     private val jsRuntime: JsRuntimeProvider,
     private val infos: MediaInfoStore,
     private val sessions: SiteSessions,
+    private val direct: DirectBackend,
 ) {
 
     companion object {
         private const val CACHE_TTL_MS = 60 * 60 * 1000L // 1 hour
         private const val CACHE_MAX_SIZE = 20
         private const val LIST_LIMIT = 500
+        private const val FILE_ANSWER_MS = 10_000L
         /** What YouTube calls videos that can no longer be opened. */
         private val goneTitles = setOf("[Private video]", "[Deleted video]")
 
@@ -94,7 +102,32 @@ class VideoExtractor @Inject constructor(
         }
     }
 
-    suspend fun extract(url: String, forceRefresh: Boolean = false, referer: String? = null): VideoInfo = withContext(Dispatchers.IO) {
+    /** Asks the server for a file while the page is being read: whichever it is, no time is lost. */
+    suspend fun extract(url: String, forceRefresh: Boolean = false, referer: String? = null): VideoInfo = supervisorScope {
+        if (VideoSource.fromUrl(url) != VideoSource.OTHER) return@supervisorScope extractPage(url, forceRefresh, referer)
+        val page = async { extractPage(url, forceRefresh, referer) }
+        val file = try {
+            withTimeoutOrNull(FILE_ANSWER_MS) { direct.find(url, referer) }
+        } catch (_: IOException) {
+            null // The page's own error says more
+        }
+        if (file == null) return@supervisorScope page.await()
+        page.cancel()
+        fileInfo(url, file, referer)
+    }
+
+    private fun fileInfo(url: String, found: FoundFile, referer: String?): VideoInfo {
+        val file = found.remote
+        val asIs = VideoFormat(Formats.FILE, file.extension, file.extension.uppercase(), file.bytes, file.isAudio)
+        val sound = VideoFormat(Formats.AUDIO, "mp3", Formats.MP3, null, true)
+        return VideoInfo(
+            url = url, title = file.title, thumbnail = null, duration = null, uploader = null, source = VideoSource.OTHER,
+            formats = if (file.isVideo || (file.isAudio && file.extension != "mp3")) listOf(asIs, sound) else listOf(asIs),
+            cookiesPath = found.session?.cookiesPath, userAgent = found.session?.userAgent, referer = referer,
+        )
+    }
+
+    private suspend fun extractPage(url: String, forceRefresh: Boolean, referer: String?): VideoInfo = withContext(Dispatchers.IO) {
         // Check cache first
         if (!forceRefresh) {
             synchronized(cache) { cache[url] }?.let { entry ->

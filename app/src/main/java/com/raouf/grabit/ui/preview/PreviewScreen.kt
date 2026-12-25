@@ -1,5 +1,8 @@
 package com.raouf.grabit.ui.preview
 
+import com.raouf.grabit.ui.components.icon
+import com.raouf.grabit.engine.Formats
+import com.raouf.grabit.domain.model.FileKind
 import com.raouf.grabit.ui.qualityName
 import com.raouf.grabit.plural
 import com.raouf.grabit.str
@@ -206,6 +209,16 @@ fun PreviewScreen(
                         Spacer(Modifier.height(16.dp))
                     }
 
+                    val fileKind = info.formats.firstOrNull()?.takeIf { it.formatId == Formats.FILE }?.let { FileKind.of(it.ext) }
+                    val other = fileKind?.takeIf { !it.isMedia }
+                    if (other != null) {
+                        Box(
+                            Modifier.padding(top = 8.dp).size(72.dp).clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.secondaryContainer),
+                            contentAlignment = Alignment.Center,
+                        ) { Icon(other.icon, null, Modifier.size(36.dp), tint = MaterialTheme.colorScheme.primary) }
+                        Spacer(Modifier.height(16.dp))
+                    }
+
                     // Title
                     Text(
                         text = info.title,
@@ -217,7 +230,9 @@ fun PreviewScreen(
 
                     // Meta line
                     Spacer(Modifier.height(4.dp))
-                    val meta = buildString {
+                    val meta = if (other != null) with(info.formats.first()) {
+                        listOfNotNull(siteNameOf(info.url), quality.ifEmpty { null }, filesize?.let(::formatBytes)).joinToString(", ")
+                    } else buildString {
                         append(if (info.source == VideoSource.OTHER) siteNameOf(info.url) else info.source.displayName)
                         if (info.uploader != null) append(", ${info.uploader}")
                         if (info.duration != null) {
@@ -241,7 +256,7 @@ fun PreviewScreen(
                     Spacer(Modifier.height(if (info.listUrl == null) 24.dp else 12.dp))
 
                     // Video formats
-                    val videoFormats = info.formats.filter { !it.isAudioOnly }
+                    val videoFormats = info.formats.filter { !it.isAudioOnly && other == null }
                     val audioFormats = info.formats.filter { it.isAudioOnly }
 
                     if (videoFormats.isNotEmpty()) {
@@ -368,7 +383,7 @@ fun PreviewScreen(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         // Play (stream without downloading)
-                        OutlinedButton(
+                        if (other == null) OutlinedButton(
                             onClick = {
                                 PlayerActivity.watchOnline(context, info.url, info.title, info.thumbnail)
                             },

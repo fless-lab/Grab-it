@@ -8,7 +8,7 @@ import com.raouf.grabit.engine.errorMessage
 import com.raouf.grabit.engine.model.LiveProgress
 import com.raouf.grabit.engine.model.WaitReason
 import com.raouf.grabit.ui.formatBytes
-import com.raouf.grabit.ui.formatDuration
+import com.raouf.grabit.ui.formatTimeLeft
 
 enum class StatusTone { NEUTRAL, ACTIVE, WARNING, ERROR }
 
@@ -36,7 +36,7 @@ fun statusLine(download: Download, live: LiveProgress?, now: Long): StatusLine {
             )
             StatusLine(
                 if (parts.size == 2) str(R.string.speed_after_percent, parts[0], parts[1]) else parts[0], StatusTone.ACTIVE,
-                trailing = live?.etaSeconds?.takeIf { it > 0 }?.let { str(R.string.time_left, formatDuration(it)) },
+                trailing = live?.etaSeconds?.takeIf { it > 0 }?.let { str(R.string.time_left, formatTimeLeft(it)) },
                 fraction = if (total != null || fraction > 0f) fraction else UNKNOWN_FRACTION,
             )
         }

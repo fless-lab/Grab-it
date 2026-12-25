@@ -1,5 +1,7 @@
 package com.raouf.grabit.di
 
+import com.raouf.grabit.engine.direct.DirectBackend
+import com.raouf.grabit.engine.BootId
 import android.content.Context
 import android.provider.Settings
 import com.raouf.grabit.engine.AndroidPhoneState
@@ -51,7 +53,7 @@ interface EngineModule {
     companion object {
         /** Tried in order; the media backend accepts any web link, so it stays last. */
         @Provides
-        fun backends(media: MediaBackend): List<DownloadBackend> = listOf(media)
+        fun backends(direct: DirectBackend, media: MediaBackend): List<DownloadBackend> = listOf(direct, media)
 
         @Provides
         fun clock(): Clock = Clock { System.currentTimeMillis() }
@@ -61,8 +63,11 @@ interface EngineModule {
             FreeSpace { DownloadEngine.workRoot(ctx).apply { mkdirs() }.usableSpace }
 
         @Provides
-        fun partialGuard(@ApplicationContext ctx: Context): PartialGuard =
-            PartialGuard({ Settings.Global.getInt(ctx.contentResolver, Settings.Global.BOOT_COUNT, 0).toString() })
+        fun bootId(@ApplicationContext ctx: Context): BootId =
+            BootId { Settings.Global.getInt(ctx.contentResolver, Settings.Global.BOOT_COUNT, 0).toString() }
+
+        @Provides
+        fun partialGuard(boot: BootId): PartialGuard = PartialGuard(boot)
 
         @Provides
         fun jsRuntime(): JsRuntimeProvider = JsRuntimeProvider { null }

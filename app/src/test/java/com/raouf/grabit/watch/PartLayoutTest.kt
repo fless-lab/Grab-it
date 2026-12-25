@@ -45,6 +45,25 @@ class PartLayoutTest {
         assertEquals(Layout.NeedsTheEnd, layoutOf(Cut("<html>not a video</html>".toByteArray(), 24)))
     }
 
+    /** The beginning, and [end] bytes at the other side. */
+    private class BothSides(private val all: ByteArray, start: Int, private val end: Int) : Bytes {
+        private val front = Cut(all, start)
+        override val size get() = front.size
+        override val endComesEarly get() = true
+        override fun has(position: Long, count: Int) = position + count <= size || position >= all.size - end && position + count <= all.size
+        override fun read(position: Long, into: ByteArray, offset: Int, length: Int) =
+            if (position < size) front.read(position, into, offset, length) else Cut(all, all.size).read(position, into, offset, length)
+    }
+
+    @Test
+    fun contentsAtTheEndAreEnoughOnceTheyCameEarly() {
+        val all = javaClass.getResourceAsStream("/watch/late.mp4")!!.readBytes()
+        assertNull("The end isn't there yet", layoutOf(BothSides(all, all.size / 5, 0)))
+        val ready = layoutOf(BothSides(all, all.size / 5, all.size / 3)) as Layout.Ready
+        assertEquals(10.0, ready.durationUs!! / 1e6, 0.1)
+        assertTrue(ready.bytes!! < all.size)
+    }
+
     @Test
     fun tooLittleTellsNothing() {
         listOf("front.mp4", "sidx.mp4", "pieces.mp4", "stream.ts", "front.webm").forEach {
