@@ -1,27 +1,33 @@
 # Grab'it
 
-A free, open-source video downloader for Android. No ads, no limits.
+A free, open-source downloader for Android. No ads, no limits.
 
-Download videos from YouTube, Instagram, TikTok, Facebook, Twitter/X and 1000+ sites powered by yt-dlp.
+Download videos from YouTube, Instagram, TikTok, Facebook, X, LinkedIn, Reddit and 1000+ sites powered by yt-dlp, any file by its link, and torrents.
 
 ## Features
 
-- **Multi-source** -- YouTube, Instagram, TikTok, Facebook, Twitter/X, and more
-- **Format picker** -- choose video quality, resolution, or audio-only (MP3)
-- **Playlist support** -- download entire YouTube playlists
-- **Quick mode** -- share a link, download starts instantly in best quality
-- **Built-in browser** -- browse and download without leaving the app
-- **Background downloads** -- queue multiple downloads, pause/resume anytime
-- **Video player** -- stream or play downloads with Picture-in-Picture
-- **Subtitles** -- download and embed subtitles in your preferred language
-- **Safe Zone** -- hide downloads behind biometric authentication
-- **App lock** -- require fingerprint/PIN to open the app
-- **Clipboard detect** -- auto-detects video links you copy
-- **WiFi-only mode** -- restrict downloads to WiFi connections
-- **Auto-update** -- app and yt-dlp engine update themselves silently
-- **Deep links** -- tap a video URL and Grab'it opens directly
-- **Share target** -- share from any app to start downloading
-- **Dark/Light theme** -- follows your preference
+**Download**
+- **Videos and sound** -- choose the quality, or sound only (MP3); subtitles in your language
+- **Playlists** -- a whole online playlist, as video or sound only
+- **Any file by its link** -- over several connections, resumed where it stopped
+- **Torrents** -- magnet links and .torrent files, choose the files you want
+- **Watch while it downloads** -- start a film before it has fully arrived
+- **Reliable** -- waits for the network, resumes after the app was closed, checks files before handing them over
+- **Your rules** -- Wi-Fi only, only while charging, at chosen hours, speed limit
+
+**Play**
+- **Full player** -- gestures, speed, audio tracks, subtitles, equalizer, volume boost, passage repeat, picture-in-picture
+- **Lists** -- your own playlists, listening with the screen off
+- **Opens files from other apps**
+
+**Find**
+- **Search** -- YouTube and SoundCloud from the app
+- **Built-in browser** -- tabs, ad blocking, no history kept, finds the media on a page
+
+**Private**
+- **Safe Zone and app lock** -- behind your fingerprint or PIN
+
+In English and French, with a dark and a light theme.
 
 ## Install
 
@@ -35,7 +41,7 @@ cd Grab-it
 ./gradlew assembleDebug
 ```
 
-Requires JDK 17 and Android SDK 34.
+Requires JDK 17 and Android SDK 35.
 
 ## Support
 

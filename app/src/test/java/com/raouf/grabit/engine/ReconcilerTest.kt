@@ -82,6 +82,19 @@ class ReconcilerTest {
     }
 
     @Test
+    fun sizesVersionOneDidNotNoteAreFilledIn() = runBlocking {
+        present += "/there"
+        val old = insert("COMPLETED", "/there")
+        dao.setFileSize(old, 0)
+        val gone = insert("COMPLETED", "/gone")
+        reconciler.reconcile()
+        assertEquals(1L, dao.getById(old)!!.fileSize)
+        assertFalse(dao.getById(old)!!.fileMissing)
+        assertEquals(null, dao.getById(gone)!!.fileSize)
+        assertTrue(dao.getById(gone)!!.fileMissing)
+    }
+
+    @Test
     fun completedWithMissingFileIsFlaggedAndUnflagged() = runBlocking {
         present += "/there"
         val ok = insert("COMPLETED", "/there")

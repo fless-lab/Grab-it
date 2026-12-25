@@ -263,7 +263,7 @@ Classification de la sortie yt-dlp / système en types, chacun avec message FR/E
 
 ### 6.15 Nettoyage lié
 
-- Supprimer le mot de passe de keystore par défaut `"grabit2026"` de `app/build.gradle.kts` (secrets uniquement par
+- Supprimer le mot de passe de keystore par défaut de `app/build.gradle.kts` (secrets uniquement par
   variables d'environnement / secrets CI) et changer le mot de passe du keystore.
 - `git rm` de `hs_err_pid47380.log` et `replay_pid47380.log` ; ajouter `hs_err_pid*`, `replay_pid*`, `*.log` au
   `.gitignore`.

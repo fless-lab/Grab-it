@@ -77,6 +77,9 @@ interface DownloadDao {
     @Query("SELECT * FROM downloads")
     suspend fun getAll(): List<DownloadEntity>
 
+    @Query("UPDATE downloads SET fileSize = :size WHERE id = :id")
+    suspend fun setFileSize(id: Long, size: Long)
+
     @Query("UPDATE downloads SET fileMissing = :missing WHERE id = :id")
     suspend fun setFileMissing(id: Long, missing: Boolean)
 

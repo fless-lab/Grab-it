@@ -57,6 +57,6 @@ fun statusLine(download: Download, live: LiveProgress?, now: Long): StatusLine {
         DownloadStatus.FAILED -> StatusLine(errorMessage(download.errorKind), StatusTone.ERROR)
         DownloadStatus.COMPLETED ->
             if (download.fileMissing) StatusLine(str(R.string.file_moved_or_deleted), StatusTone.WARNING)
-            else StatusLine(download.fileSize?.let(::formatBytes) ?: str(R.string.done), StatusTone.NEUTRAL)
+            else StatusLine(download.fileSize?.takeIf { it > 0 }?.let(::formatBytes) ?: str(R.string.done), StatusTone.NEUTRAL)
     }
 }
