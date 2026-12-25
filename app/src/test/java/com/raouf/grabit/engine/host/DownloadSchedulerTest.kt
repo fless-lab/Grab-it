@@ -1,5 +1,6 @@
 package com.raouf.grabit.engine.host
 
+import com.raouf.grabit.Words
 import android.app.Application
 import android.app.job.JobInfo
 import android.app.job.JobScheduler
@@ -46,7 +47,7 @@ import java.io.File
 @Config(sdk = [34], application = Application::class)
 class DownloadSchedulerTest {
 
-    private val ctx = ApplicationProvider.getApplicationContext<Application>()
+    private val ctx = ApplicationProvider.getApplicationContext<Application>().also(Words::start)
     private val db = Room.inMemoryDatabaseBuilder(ctx, AppDatabase::class.java).allowMainThreadQueries().build()
     private val dao = db.downloadDao()
     private val net = FakeConnectivity()
@@ -74,7 +75,7 @@ class DownloadSchedulerTest {
         EngineGate(FakeUpdater(), settings) { 0 }, Reconciler(dao, engine, AndroidFileAccess(ctx), logs, ctx),
         engine, dao, net, notifications,
     )
-    private val scheduler = DownloadScheduler(ctx, dao, engine, host, settings, notifications)
+    private val scheduler = DownloadScheduler(ctx, dao, engine, host, settings, notifications, net)
     private val jobs get() = ctx.getSystemService(JobScheduler::class.java).allPendingJobs
 
     @After
@@ -85,6 +86,17 @@ class DownloadSchedulerTest {
 
     private suspend fun enqueue() =
         engine.enqueue(NewDownload("https://e.com", "T", null, VideoSource.OTHER, "137", "Best", false))
+
+    @Test
+    fun jobWaitsForTheChargerOnlyWhenUnplugged() = runBlocking {
+        settings.charging = true
+        enqueue()
+        scheduler.kick()
+        assertFalse(jobs.single().isRequireCharging)
+        net.pluggedIn = false
+        scheduler.onRulesChanged()
+        assertTrue(jobs.single().isRequireCharging)
+    }
 
     @Test
     fun nothingToDoStartsNothing() = runBlocking {
@@ -105,7 +117,7 @@ class DownloadSchedulerTest {
         assertEquals(JobInfo.NETWORK_TYPE_ANY, job.networkType)
 
         settings.wifi = true
-        scheduler.onNetworkSettingChanged()
+        scheduler.onRulesChanged()
         assertEquals(JobInfo.NETWORK_TYPE_UNMETERED, jobs.single().networkType)
     }
 

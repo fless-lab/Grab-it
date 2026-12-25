@@ -1,5 +1,7 @@
 package com.raouf.grabit.ui.components
 
+import com.raouf.grabit.str
+import com.raouf.grabit.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -47,12 +49,12 @@ fun UrlInputBar(url: String, onUrlChange: (String) -> Unit, onSubmit: (String) -
             keyboardActions = KeyboardActions(onGo = { onSubmit(url) }),
             decorationBox = { inner ->
                 Box(contentAlignment = Alignment.CenterStart) {
-                    if (url.isEmpty()) Text("Paste a link or search", style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
+                    if (url.isEmpty()) Text(str(R.string.paste_a_link_or_search), style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
                     inner()
                 }
             },
         )
-        if (url.isNotEmpty()) IconButton({ onUrlChange("") }) { Icon(Icons.Rounded.Close, "Clear", tint = colors.onSurfaceVariant) }
+        if (url.isNotEmpty()) IconButton({ onUrlChange("") }) { Icon(Icons.Rounded.Close, str(R.string.clear), tint = colors.onSurfaceVariant) }
         Button(
             onClick = {
                 if (url.isNotBlank()) onSubmit(url)
@@ -60,9 +62,9 @@ fun UrlInputBar(url: String, onUrlChange: (String) -> Unit, onSubmit: (String) -
             },
             modifier = Modifier.height(48.dp), shape = RoundedCornerShape(14.dp),
         ) {
-            if (url.isBlank()) Text("Paste", style = MaterialTheme.typography.labelLarge)
-            else if (linkIn(url) != null) Icon(Icons.Rounded.ArrowDownward, "Download", Modifier.size(22.dp))
-            else Icon(Icons.Rounded.Search, "Search videos", Modifier.size(22.dp))
+            if (url.isBlank()) Text(str(R.string.paste), style = MaterialTheme.typography.labelLarge)
+            else if (linkIn(url) != null) Icon(Icons.Rounded.ArrowDownward, str(R.string.download), Modifier.size(22.dp))
+            else Icon(Icons.Rounded.Search, str(R.string.search_videos), Modifier.size(22.dp))
         }
     }
 }

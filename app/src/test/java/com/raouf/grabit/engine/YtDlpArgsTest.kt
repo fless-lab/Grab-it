@@ -83,6 +83,20 @@ class YtDlpArgsTest {
         assertEquals(listOf("--", "--exec=x"), YtDlpArgs.download(base.copy(url = "--exec=x")).takeLast(2))
 
     @Test
+    fun aLimitIsAskedAsAnOrderOfPreference() {
+        val args = YtDlpArgs.download(base.copy(formatId = Formats.upTo(720), chosen = "140+136"))
+        assertEquals("140+136/bv*+ba/b", args.valueOf("-f"))
+        assertEquals("res:720,${Formats.COMPAT_SORT}", args.valueOf("-S"))
+        assertEquals("res:720", YtDlpArgs.download(base.copy(formatId = Formats.upTo(720), compatSort = false)).valueOf("-S"))
+    }
+
+    @Test
+    fun onlyOneVideoOfAPageIsTaken() {
+        assertEquals("1", YtDlpArgs.download(base).valueOf("--playlist-items"))
+        assertEquals("1", YtDlpArgs.infoJson("u", Formats.COMPAT_DEFAULT, false, true, null, null, null).valueOf("--playlist-items"))
+    }
+
+    @Test
     fun infoJsonUsesSameFormatSelection() {
         val args = YtDlpArgs.infoJson("u", Formats.COMPAT_DEFAULT, false, true, null, null, null)
         assertEquals("bv*+ba/b", args.valueOf("-f"))

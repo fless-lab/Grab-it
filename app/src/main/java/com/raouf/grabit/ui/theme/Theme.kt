@@ -1,5 +1,7 @@
 package com.raouf.grabit.ui.theme
 
+import com.raouf.grabit.R
+import androidx.annotation.StringRes
 import android.os.Build
 import android.graphics.Color
 import android.app.Activity
@@ -13,7 +15,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
 /** "Phone" follows the phone's own setting. */
-enum class ThemeMode(val label: String) { PHONE("Same as phone"), LIGHT("Light"), DARK("Dark") }
+enum class ThemeMode(@StringRes val label: Int) { PHONE(R.string.theme_auto), LIGHT(R.string.light), DARK(R.string.dark) }
 
 @Composable
 fun GrabitTheme(

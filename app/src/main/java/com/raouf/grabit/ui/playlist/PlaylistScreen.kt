@@ -1,5 +1,8 @@
 package com.raouf.grabit.ui.playlist
 
+import com.raouf.grabit.plural
+import com.raouf.grabit.str
+import com.raouf.grabit.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -68,20 +71,20 @@ fun PlaylistScreen(
 
     Column(Modifier.fillMaxSize().background(colors.background).navigationBarsPadding()) {
         TopAppBar(
-            title = { Text(state.info?.title ?: "Playlist", style = type.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            navigationIcon = { IconButton(onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") } },
+            title = { Text(state.info?.title ?: str(R.string.playlist), style = type.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            navigationIcon = { IconButton(onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, str(R.string.back)) } },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = colors.background),
         )
         val info = state.info
         when {
             state.isLoading -> Centered {
                 CircularProgressIndicator(Modifier.size(32.dp), color = colors.primary, strokeWidth = 3.dp)
-                Text("Reading the list", style = type.bodyLarge, color = colors.onSurfaceVariant)
+                Text(str(R.string.reading_the_list), style = type.bodyLarge, color = colors.onSurfaceVariant)
             }
             state.error != null -> Centered {
                 Icon(Icons.Rounded.Error, null, Modifier.size(40.dp), tint = colors.error)
                 Text(state.error.orEmpty(), style = type.bodyLarge, color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
-                TextButton(viewModel::load) { Text("Try again") }
+                TextButton(viewModel::load) { Text(str(R.string.try_again)) }
             }
             state.downloadStarted -> Centered {
                 LaunchedEffect(Unit) {
@@ -89,7 +92,7 @@ fun PlaylistScreen(
                     onBack()
                 }
                 Icon(Icons.Rounded.CheckCircle, null, Modifier.size(48.dp), tint = colors.primary)
-                Text(if (state.selected.size == 1) "Download started" else "${state.selected.size} downloads started", style = type.titleMedium)
+                Text(plural(R.plurals.downloads_started, state.selected.size), style = type.titleMedium)
             }
             info != null -> {
                 FlowRow(
@@ -99,8 +102,8 @@ fun PlaylistScreen(
                     ListFormat.entries.forEach { ChoiceChip(it.label, it == state.format) { viewModel.choose(it) } }
                 }
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                    Text("${state.selected.size} of ${info.entries.size} chosen", style = type.bodyMedium, color = colors.onSurfaceVariant)
-                    TextButton(viewModel::toggleAll) { Text(if (state.selected == state.all) "Choose none" else "Choose all") }
+                    Text(str(R.string.x_of_x_chosen, state.selected.size, info.entries.size), style = type.bodyMedium, color = colors.onSurfaceVariant)
+                    TextButton(viewModel::toggleAll) { Text(if (state.selected == state.all) str(R.string.choose_none) else str(R.string.choose_all)) }
                 }
                 LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 8.dp)) {
                     itemsIndexed(info.entries) { index, entry ->
@@ -108,7 +111,7 @@ fun PlaylistScreen(
                     }
                     if (info.more) item {
                         Text(
-                            "This list is longer: its first ${info.entries.size} are shown.",
+                            str(R.string.this_list_is_longer_its_first, info.entries.size),
                             Modifier.padding(16.dp), style = type.bodyMedium, color = colors.onSurfaceVariant,
                         )
                     }
@@ -117,10 +120,9 @@ fun PlaylistScreen(
                     viewModel::downloadSelected, Modifier.fillMaxWidth().padding(16.dp).height(52.dp),
                     enabled = state.selected.isNotEmpty(), shape = RoundedCornerShape(14.dp),
                 ) {
-                    val what = if (state.format == ListFormat.SOUND) "title" else "video"
                     Icon(Icons.Rounded.Download, null, Modifier.size(20.dp))
                     Text(
-                        if (state.selected.size == 1) "Download 1 $what" else "Download ${state.selected.size} ${what}s",
+                        plural(if (state.format == ListFormat.SOUND) R.plurals.download_titles else R.plurals.download_videos, state.selected.size),
                         Modifier.padding(start = 8.dp), style = type.titleSmall,
                     )
                 }
@@ -140,8 +142,8 @@ private fun Entry(entry: PlaylistEntry, number: Int, selected: Boolean, here: Bo
         AsyncImage(entry.thumbnail, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
     }
     Column(Modifier.weight(1f)) {
-        Text(if (entry.title == entry.url) "Title $number" else entry.title, style = MaterialTheme.typography.bodyLarge, color = colors.onBackground, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        val notes = listOfNotNull(entry.duration?.let { formatClock(it * 1000) }, "Already on this phone".takeIf { here })
+        Text(if (entry.title == entry.url) str(R.string.title_x, number) else entry.title, style = MaterialTheme.typography.bodyLarge, color = colors.onBackground, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        val notes = listOfNotNull(entry.duration?.let { formatClock(it * 1000) }, str(R.string.already_on_this_phone).takeIf { here })
         if (notes.isNotEmpty()) Text(notes.joinToString(", "), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
     }
     Checkbox(selected, onCheckedChange = null, Modifier.padding(8.dp))

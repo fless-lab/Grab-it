@@ -1,5 +1,8 @@
 package com.raouf.grabit.ui.navigation
 
+import com.raouf.grabit.str
+import androidx.annotation.StringRes
+import com.raouf.grabit.R
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.material.icons.Icons
@@ -23,11 +26,11 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 
-private enum class MainPlace(val route: String, val label: String, val icon: ImageVector, val selected: ImageVector) {
-    DOWNLOADS(Routes.HOME, "Downloads", Icons.Outlined.VideoLibrary, Icons.Rounded.VideoLibrary),
-    BROWSER(Routes.BROWSER, "Browser", Icons.Outlined.Explore, Icons.Rounded.Explore),
-    LISTS(Routes.LISTS, "Lists", Icons.AutoMirrored.Outlined.PlaylistPlay, Icons.AutoMirrored.Rounded.PlaylistPlay),
-    SETTINGS(Routes.SETTINGS, "Settings", Icons.Outlined.Settings, Icons.Rounded.Settings),
+private enum class MainPlace(val route: String, @StringRes val label: Int, val icon: ImageVector, val selected: ImageVector) {
+    DOWNLOADS(Routes.HOME, R.string.files_tab, Icons.Outlined.VideoLibrary, Icons.Rounded.VideoLibrary),
+    BROWSER(Routes.BROWSER, R.string.browser, Icons.Outlined.Explore, Icons.Rounded.Explore),
+    LISTS(Routes.LISTS, R.string.lists, Icons.AutoMirrored.Outlined.PlaylistPlay, Icons.AutoMirrored.Rounded.PlaylistPlay),
+    SETTINGS(Routes.SETTINGS, R.string.settings, Icons.Outlined.Settings, Icons.Rounded.Settings),
 }
 
 /** Over a site, the browser takes the whole screen and has its own bar. */
@@ -58,7 +61,7 @@ fun MainBar(current: String?, browserHome: Boolean, navController: NavHostContro
                         }
                     },
                     icon = { Icon(if (here) place.selected else place.icon, null) },
-                    label = { Text(place.label, style = MaterialTheme.typography.labelSmall, maxLines = 1) },
+                    label = { Text(str(place.label), style = MaterialTheme.typography.labelSmall, maxLines = 1) },
                     colors = NavigationBarItemDefaults.colors(
                         selectedIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
                         selectedTextColor = MaterialTheme.colorScheme.onSurface,

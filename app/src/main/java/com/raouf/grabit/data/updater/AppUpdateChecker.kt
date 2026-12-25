@@ -1,5 +1,7 @@
 package com.raouf.grabit.data.updater
 
+import com.raouf.grabit.str
+import com.raouf.grabit.R
 import android.content.Context
 import android.util.Log
 import com.google.gson.Gson
@@ -95,7 +97,7 @@ class AppUpdateChecker @Inject constructor(
             AppUpdate(
                 versionName = remoteVersion,
                 apkUrl = apkAsset.downloadUrl,
-                changelog = release.body ?: release.name ?: "New version available",
+                changelog = release.body ?: release.name ?: str(R.string.new_version_available),
             )
         } catch (e: Exception) {
             Log.w(TAG, "Update check failed: ${e.message}")

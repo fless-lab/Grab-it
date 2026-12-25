@@ -1,5 +1,7 @@
 package com.raouf.grabit.ui.browser
 
+import com.raouf.grabit.str
+import com.raouf.grabit.R
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -159,15 +161,15 @@ internal fun BrowserBar(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(tab::back) {
-                Icon(if (tab.canGoBack) Icons.AutoMirrored.Rounded.ArrowBack else Icons.Rounded.Home, if (tab.canGoBack) "Back" else "Home", tint = ink)
+                Icon(if (tab.canGoBack) Icons.AutoMirrored.Rounded.ArrowBack else Icons.Rounded.Home, if (tab.canGoBack) str(R.string.back) else str(R.string.home), tint = ink)
             }
             Row(
                 Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surface)
-                    .clickable(onClickLabel = "Change the address", onClick = onEdit).padding(horizontal = 14.dp),
+                    .clickable(onClickLabel = str(R.string.change_the_address), onClick = onEdit).padding(horizontal = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (tab.url.startsWith("https://")) {
-                    Icon(Icons.Rounded.Lock, "Secure", Modifier.size(12.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Icon(Icons.Rounded.Lock, str(R.string.secure), Modifier.size(12.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.width(8.dp))
                 }
                 Text(shownHost(tab.url), style = MaterialTheme.typography.bodyMedium, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -176,21 +178,21 @@ internal fun BrowserBar(
             if (found != null) GrabButton(found, onGrab)
             TabsButton(tabCount, onTabs)
             Box {
-                IconButton({ menu = true }) { Icon(Icons.Rounded.MoreVert, "Menu", tint = ink) }
+                IconButton({ menu = true }) { Icon(Icons.Rounded.MoreVert, str(R.string.menu), tint = ink) }
                 DropdownMenu(menu, { menu = false }) {
                     @Composable
                     fun entry(text: String, icon: ImageVector, enabled: Boolean = true, action: () -> Unit) = DropdownMenuItem(
                         text = { Text(text) }, leadingIcon = { Icon(icon, null) }, enabled = enabled,
                         onClick = { menu = false; action() },
                     )
-                    entry("New tab", Icons.Rounded.Add, action = onNewTab)
-                    entry("Forward", Icons.AutoMirrored.Rounded.ArrowForward, tab.canGoForward) { tab.web?.goForward() }
-                    if (progress != null) entry("Stop", Icons.Rounded.Close) { tab.web?.stopLoading() }
-                    else entry("Reload", Icons.Rounded.Refresh) { tab.web?.reload() }
-                    entry(if (tab.desktop) "Mobile site" else "Desktop site", Icons.Rounded.DesktopWindows, action = onDesktop)
-                    entry("Share", Icons.Rounded.Share, action = onShare)
-                    entry("Home", Icons.Rounded.Home) { tab.home = true }
-                    entry("Close the browser", Icons.Rounded.Close, action = onClose)
+                    entry(str(R.string.new_tab), Icons.Rounded.Add, action = onNewTab)
+                    entry(str(R.string.forward), Icons.AutoMirrored.Rounded.ArrowForward, tab.canGoForward) { tab.web?.goForward() }
+                    if (progress != null) entry(str(R.string.stop), Icons.Rounded.Close) { tab.web?.stopLoading() }
+                    else entry(str(R.string.reload), Icons.Rounded.Refresh) { tab.web?.reload() }
+                    entry(if (tab.desktop) str(R.string.mobile_site) else str(R.string.desktop_site), Icons.Rounded.DesktopWindows, action = onDesktop)
+                    entry(str(R.string.share), Icons.Rounded.Share, action = onShare)
+                    entry(str(R.string.home), Icons.Rounded.Home) { tab.home = true }
+                    entry(str(R.string.close_the_browser), Icons.Rounded.Close, action = onClose)
                 }
             }
         }
@@ -202,9 +204,9 @@ internal fun GrabButton(found: Int, onClick: () -> Unit) {
     BadgedBox(badge = { if (found > 1) Badge { Text("$found") } }) {
         Box(
             Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary)
-                .clickable(onClickLabel = "Download", role = Role.Button, onClick = onClick),
+                .clickable(onClickLabel = str(R.string.download), role = Role.Button, onClick = onClick),
             contentAlignment = Alignment.Center,
-        ) { Icon(Icons.Rounded.Download, "Grab the video", Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onPrimary) }
+        ) { Icon(Icons.Rounded.Download, str(R.string.grab_the_video), Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onPrimary) }
     }
 }
 
@@ -233,11 +235,11 @@ internal fun AddressEditor(initial: String, onGo: (String) -> Unit, onDismiss: (
                     keyboardActions = KeyboardActions(onGo = { if (text.text.isNotBlank()) onGo(text.text.trim()) }),
                 )
                 if (text.text.isEmpty()) Text(
-                    "Search or type an address", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    str(R.string.search_or_type_an_address), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             IconButton({ if (text.text.isEmpty()) onDismiss() else text = TextFieldValue("") }) {
-                Icon(Icons.Rounded.Close, "Clear", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Icon(Icons.Rounded.Close, str(R.string.clear), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -259,13 +261,13 @@ internal fun MediaSheet(media: List<FoundMedia>, onDismiss: () -> Unit, onPage: 
         LazyColumn(Modifier.fillMaxWidth().navigationBarsPadding(), contentPadding = PaddingValues(bottom = 16.dp)) {
             item {
                 Text(
-                    "Found on this page", style = MaterialTheme.typography.titleLarge,
+                    str(R.string.found_on_this_page), style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
                 )
             }
-            item { MediaRow("Best version", "Let Grab'it look for every quality", onPage) }
+            item { MediaRow(str(R.string.best_version), str(R.string.let_grabit_look_for_every_quality), onPage) }
             items(media) { item ->
-                MediaRow(item.label, item.url.substringAfter("://").substringBefore('?'), { onMedia(item) })
+                MediaRow(nameOf(item), item.url.substringAfter("://").substringBefore('?'), { onMedia(item) })
             }
         }
     }
@@ -295,13 +297,13 @@ internal fun PageFailed(onRetry: () -> Unit) {
         Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(32.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
     ) {
-        Text("This page didn't open", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
+        Text(str(R.string.this_page_didnt_open), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
         Spacer(Modifier.height(4.dp))
         Text(
-            "Check the address and your connection.", style = MaterialTheme.typography.bodyMedium,
+            str(R.string.check_the_address_and_your_connection), style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
         )
-        TextButton(onClick = onRetry) { Text("Retry") }
+        TextButton(onClick = onRetry) { Text(str(R.string.retry)) }
     }
 }
 
@@ -324,7 +326,7 @@ internal fun QuickLinksPage(
     ) {
         item(span = { GridItemSpan(maxLineSpan) }) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Browser", Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.headlineLarge, color = colors.onBackground)
+                Text(str(R.string.browser), Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.headlineLarge, color = colors.onBackground)
                 TabsButton(tabCount, onTabs)
             }
         }
@@ -335,7 +337,7 @@ internal fun QuickLinksPage(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(Icons.Rounded.Search, null, Modifier.size(22.dp), tint = colors.onSurfaceVariant)
-                Text("Search or type an address", Modifier.padding(start = 12.dp), style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
+                Text(str(R.string.search_or_type_an_address), Modifier.padding(start = 12.dp), style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
             }
         }
         items(quickLinks) { link -> QuickLinkItem(link) { onOpen(link.url) } }
@@ -346,16 +348,16 @@ internal fun QuickLinksPage(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                        Text("Stay signed in to sites", style = MaterialTheme.typography.titleMedium, color = colors.onSurface)
+                        Text(str(R.string.stay_signed_in_to_sites), style = MaterialTheme.typography.titleMedium, color = colors.onSurface)
                         Text(
-                            if (staySignedIn) "Sites remember you. Your history is never kept." else "Sites forget you when you close the browser or Grab'it.",
+                            if (staySignedIn) str(R.string.sites_remember_you_your_history_is) else str(R.string.sites_forget_you_when_you_close),
                             style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant,
                         )
                     }
                     Switch(staySignedIn, onCheckedChange = null)
                 }
                 Text(
-                    "Sign out of every site now", Modifier.fillMaxWidth().clickable(role = Role.Button) { confirm = true }.padding(16.dp),
+                    str(R.string.sign_out_of_every_site_now), Modifier.fillMaxWidth().clickable(role = Role.Button) { confirm = true }.padding(16.dp),
                     style = MaterialTheme.typography.titleMedium, color = colors.onSurface,
                 )
             }
@@ -363,10 +365,10 @@ internal fun QuickLinksPage(
     }
     if (confirm) AlertDialog(
         onDismissRequest = { confirm = false },
-        title = { Text("Sign out of every site?") },
-        text = { Text("Everything sites saved in this browser is erased. Your downloads stay.") },
-        confirmButton = { TextButton({ confirm = false; onClearData() }) { Text("Sign out") } },
-        dismissButton = { TextButton({ confirm = false }) { Text("Cancel") } },
+        title = { Text(str(R.string.sign_out_of_every_site)) },
+        text = { Text(str(R.string.everything_sites_saved_in_this_browser)) },
+        confirmButton = { TextButton({ confirm = false; onClearData() }) { Text(str(R.string.sign_out)) } },
+        dismissButton = { TextButton({ confirm = false }) { Text(str(R.string.cancel)) } },
     )
 }
 
@@ -388,4 +390,10 @@ private fun QuickLinkItem(link: QuickLink, onClick: () -> Unit) = Column(
         link.name, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onBackground,
         maxLines = 1, overflow = TextOverflow.Ellipsis,
     )
+}
+
+private fun nameOf(media: FoundMedia): String = when (media.kind) {
+    FoundMedia.Kind.STREAM -> str(R.string.media_stream)
+    FoundMedia.Kind.VIDEO -> if (media.type.isEmpty()) str(R.string.video) else str(R.string.media_video, media.type)
+    FoundMedia.Kind.AUDIO -> str(R.string.media_audio, media.type)
 }

@@ -1,5 +1,8 @@
 package com.raouf.grabit.ui.search
 
+import androidx.annotation.StringRes
+import com.raouf.grabit.str
+import com.raouf.grabit.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -74,7 +77,7 @@ fun SearchScreen(onBack: () -> Unit, onOpen: (url: String) -> Unit, viewModel: S
 
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding().imePadding()) {
         Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 16.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = MaterialTheme.colorScheme.onBackground) }
+            IconButton(onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, str(R.string.back), tint = MaterialTheme.colorScheme.onBackground) }
             Row(
                 Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surface)
                     .padding(start = 18.dp, end = 4.dp),
@@ -91,7 +94,7 @@ fun SearchScreen(onBack: () -> Unit, onOpen: (url: String) -> Unit, viewModel: S
                     }),
                 )
                 if (words.isNotEmpty()) IconButton({ words = "" }) {
-                    Icon(Icons.Rounded.Close, "Clear", Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Icon(Icons.Rounded.Close, str(R.string.clear), Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -103,13 +106,13 @@ fun SearchScreen(onBack: () -> Unit, onOpen: (url: String) -> Unit, viewModel: S
         val results = state.results
         when {
             results == null && state.error == null -> Placeholders()
-            results.isNullOrEmpty() -> Message(state.error ?: "Nothing found for \u201C${state.words}\u201D", state.error?.let { viewModel::retry })
+            results.isNullOrEmpty() -> Message(state.error ?: str(R.string.nothing_found_for_x, state.words), state.error?.let { viewModel::retry })
             else -> LazyColumn(state = list, contentPadding = PaddingValues(bottom = 24.dp), modifier = Modifier.fillMaxSize()) {
-                items(results, key = { it.url }) { Result(it, if (state.site == SearchSite.SOUNDCLOUD) "plays" else "views") { focus.clearFocus(); onOpen(it.url) } }
+                items(results, key = { it.url }) { Result(it, if (state.site == SearchSite.SOUNDCLOUD) R.string.plays else R.string.views) { focus.clearFocus(); onOpen(it.url) } }
                 item {
                     Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp), contentAlignment = Alignment.Center) {
                         if (state.loading) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
-                        else if (state.error != null) TextButton(viewModel::retry) { Text("Load more") }
+                        else if (state.error != null) TextButton(viewModel::retry) { Text(str(R.string.load_more)) }
                     }
                 }
             }
@@ -118,11 +121,11 @@ fun SearchScreen(onBack: () -> Unit, onOpen: (url: String) -> Unit, viewModel: S
 }
 
 @Composable
-private fun Result(result: SearchResult, unit: String, onClick: () -> Unit) {
+private fun Result(result: SearchResult, @StringRes counted: Int, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp)) {
         Box(Modifier.size(144.dp, 81.dp).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
             AsyncImage(result.thumbnail, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
-            val badge = if (result.live) "LIVE" else result.duration?.let(::clock)
+            val badge = if (result.live) str(R.string.live) else result.duration?.let(::clock)
             if (badge != null) Text(
                 badge, style = MaterialTheme.typography.labelSmall, color = Color.White,
                 modifier = Modifier.align(Alignment.BottomEnd).padding(5.dp)
@@ -135,7 +138,7 @@ private fun Result(result: SearchResult, unit: String, onClick: () -> Unit) {
             Text(result.title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onBackground, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(4.dp))
             result.author?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-            result.views?.let { Text("${shortCount(it)} $unit", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            result.views?.let { Text(str(counted, shortCount(it)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
     }
 }
@@ -161,7 +164,7 @@ private fun Message(text: String, onRetry: (() -> Unit)?) = Column(
     Modifier.fillMaxSize().padding(48.dp), Arrangement.Center, Alignment.CenterHorizontally,
 ) {
     Text(text, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-    if (onRetry != null) TextButton(onRetry) { Text("Retry") }
+    if (onRetry != null) TextButton(onRetry) { Text(str(R.string.retry)) }
 }
 
 internal fun clock(seconds: Long): String {

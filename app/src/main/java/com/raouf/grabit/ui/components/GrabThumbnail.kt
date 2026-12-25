@@ -1,5 +1,7 @@
 package com.raouf.grabit.ui.components
 
+import com.raouf.grabit.str
+import com.raouf.grabit.R
 import androidx.compose.ui.graphics.Color
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.foundation.shape.CircleShape
@@ -45,7 +47,7 @@ fun GrabThumbnail(url: String?, audio: Boolean, modifier: Modifier = Modifier, a
     val filled = MaterialTheme.colorScheme.secondaryContainer
     Box(
         modifier.size(width = 112.dp, height = 63.dp).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
-            .then(if (onPlay != null) Modifier.clickable(onClickLabel = if (audio) "Listen now" else "Watch now", onClick = onPlay) else Modifier),
+            .then(if (onPlay != null) Modifier.clickable(onClickLabel = if (audio) str(R.string.listen_now) else str(R.string.watch_now), onClick = onPlay) else Modifier),
         contentAlignment = Alignment.Center,
     ) {
         // Shown when there is no picture, or until it is loaded

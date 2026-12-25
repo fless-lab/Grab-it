@@ -1,12 +1,24 @@
 package com.raouf.grabit.ui
 
+import com.raouf.grabit.Words
+import androidx.test.core.app.ApplicationProvider
+import org.junit.Before
+import org.robolectric.annotation.Config
+import org.robolectric.RobolectricTestRunner
+import org.junit.runner.RunWith
+import android.app.Application
 import com.raouf.grabit.domain.model.siteNameOf
 import com.raouf.grabit.ui.player.decodeSubtitles
 import com.raouf.grabit.ui.player.shiftSubtitles
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], application = Application::class)
 class PlayerToolsTest {
+
+    @Before
+    fun language() = Words.start(ApplicationProvider.getApplicationContext())
 
     @Test
     fun movingSubtitlesOnlyTouchesTheirTimes() {

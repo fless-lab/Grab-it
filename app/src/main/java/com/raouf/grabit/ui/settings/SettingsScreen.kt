@@ -1,5 +1,23 @@
 package com.raouf.grabit.ui.settings
 
+import java.util.Calendar
+import com.raouf.grabit.ui.roundSize
+import androidx.compose.material3.rememberTimePickerState
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.AlertDialog
+import androidx.compose.animation.AnimatedVisibility
+import androidx.annotation.StringRes
+import android.text.format.DateFormat
+import java.util.Locale
+import com.raouf.grabit.Words
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material.icons.rounded.Check
+import android.app.Activity
+import com.raouf.grabit.plural
+import com.raouf.grabit.str
+import com.raouf.grabit.R
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -80,47 +98,62 @@ fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
         Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding()
             .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
     ) {
-        Text("Settings", Modifier.padding(top = 14.dp, bottom = 16.dp).semantics { heading() }, style = MaterialTheme.typography.headlineLarge)
+        Text(str(R.string.settings), Modifier.padding(top = 14.dp, bottom = 16.dp).semantics { heading() }, style = MaterialTheme.typography.headlineLarge)
 
         Storage(viewModel)
 
-        Group("Downloads") {
-            Line("Folder", folder?.let { Uri.parse(it).lastPathSegment?.substringAfter(':') } ?: "Download/Grabit", { pickFolder.launch(null) }) {
-                Text("Change", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+        Group(str(R.string.downloads)) {
+            Line(str(R.string.folder), folder?.let { Uri.parse(it).lastPathSegment?.substringAfter(':') } ?: "Download/Grabit", { pickFolder.launch(null) }) {
+                Text(str(R.string.change), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
             }
-            Toggle("A folder for each site", "YouTube, Facebook and the others apart", viewModel.autoSubfolder.collectAsStateWithLifecycle().value, viewModel::setAutoSubfolder)
-            Toggle("Wi-Fi only", "Mobile data is never used. Downloads wait for Wi-Fi.", viewModel.wifiOnly.collectAsStateWithLifecycle().value, viewModel::setWifiOnly)
+            Toggle(str(R.string.a_folder_for_each_site), str(R.string.youtube_facebook_and_the_others_apart), viewModel.autoSubfolder.collectAsStateWithLifecycle().value, viewModel::setAutoSubfolder)
+            Toggle(str(R.string.wi_fi_only), str(R.string.mobile_data_is_never_used_downloads), viewModel.wifiOnly.collectAsStateWithLifecycle().value, viewModel::setWifiOnly)
+            Toggle(str(R.string.charging_only), str(R.string.charging_only_note), viewModel.chargingOnly.collectAsStateWithLifecycle().value, viewModel::setChargingOnly)
+            val hoursOn by viewModel.hoursOn.collectAsStateWithLifecycle()
+            Toggle(str(R.string.at_certain_hours), str(R.string.at_certain_hours_note), hoursOn, viewModel::setHoursOn)
+            AnimatedVisibility(hoursOn) {
+                val hours by viewModel.hours.collectAsStateWithLifecycle()
+                Row(Modifier.fillMaxWidth().padding(16.dp, 0.dp, 16.dp, 12.dp), Arrangement.spacedBy(10.dp)) {
+                    TimeButton(R.string.from_hour, hours.from, Modifier.weight(1f)) { viewModel.setHours(hours.copy(from = it)) }
+                    TimeButton(R.string.until_hour, hours.until, Modifier.weight(1f)) { viewModel.setHours(hours.copy(until = it)) }
+                }
+            }
+            Choice(
+                str(R.string.speed_limit), str(R.string.speed_limit_note), viewModel.speedLimits, viewModel.speedLimit.collectAsStateWithLifecycle().value,
+                { if (it == 0L) str(R.string.no_limit) else str(R.string.per_second, roundSize(it)) }, viewModel::setSpeedLimit,
+            )
             val together by viewModel.maxConcurrent.collectAsStateWithLifecycle()
-            Line("At the same time", "The others wait for their turn") {
-                IconButton({ viewModel.setMaxConcurrent(together - 1) }, enabled = together > 1) { Icon(Icons.Rounded.Remove, "Fewer") }
+            Line(str(R.string.at_the_same_time), str(R.string.the_others_wait_for_their_turn)) {
+                IconButton({ viewModel.setMaxConcurrent(together - 1) }, enabled = together > 1) { Icon(Icons.Rounded.Remove, str(R.string.fewer)) }
                 Text("$together", style = MaterialTheme.typography.titleLarge)
-                IconButton({ viewModel.setMaxConcurrent(together + 1) }, enabled = together < 5) { Icon(Icons.Rounded.Add, "More") }
+                IconButton({ viewModel.setMaxConcurrent(together + 1) }, enabled = together < 5) { Icon(Icons.Rounded.Add, str(R.string.more)) }
             }
         }
 
-        Group("Quality") {
-            Toggle("Skip the choice", "A shared link downloads at once, in the best quality", viewModel.quickMode.collectAsStateWithLifecycle().value, viewModel::setQuickMode)
-            Toggle("Newest video formats", "Sharper for the same size, but some TVs can't play them", viewModel.maxQuality.collectAsStateWithLifecycle().value, viewModel::setMaxQuality)
+        Group(str(R.string.quality)) {
+            Toggle(str(R.string.skip_the_choice), str(R.string.a_shared_link_downloads_at_once), viewModel.quickMode.collectAsStateWithLifecycle().value, viewModel::setQuickMode)
+            Toggle(str(R.string.newest_video_formats), str(R.string.sharper_for_the_same_size_but), viewModel.maxQuality.collectAsStateWithLifecycle().value, viewModel::setMaxQuality)
         }
 
-        Group("Player and browser") {
-            Toggle("Keep videos playing", "The sound goes on when the screen is off. Music always does.", viewModel.background.collectAsStateWithLifecycle().value, viewModel::setBackground)
-            Toggle("Stay signed in to sites", "History is never kept, whatever you choose here", viewModel.staySignedIn.collectAsStateWithLifecycle().value, viewModel::setStaySignedIn)
-            Toggle("Notice copied links", "Offers to download the video link you just copied", viewModel.clipboardMonitor.collectAsStateWithLifecycle().value, viewModel::setClipboardMonitor)
+        Group(str(R.string.player_and_browser)) {
+            Toggle(str(R.string.keep_videos_playing), str(R.string.the_sound_goes_on_when_the), viewModel.background.collectAsStateWithLifecycle().value, viewModel::setBackground)
+            Toggle(str(R.string.stay_signed_in_to_sites), str(R.string.history_is_never_kept_whatever_you), viewModel.staySignedIn.collectAsStateWithLifecycle().value, viewModel::setStaySignedIn)
+            Toggle(str(R.string.notice_copied_links), str(R.string.offers_to_download_the_video_link), viewModel.clipboardMonitor.collectAsStateWithLifecycle().value, viewModel::setClipboardMonitor)
         }
 
-        Group("Look") {
+        Group(str(R.string.look)) {
             val mode by viewModel.themeMode.collectAsStateWithLifecycle()
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(16.dp)) {
                 ThemeMode.entries.forEachIndexed { index, it ->
                     SegmentedButton(
                         it == mode, { viewModel.setThemeMode(it) }, SegmentedButtonDefaults.itemShape(index, ThemeMode.entries.size), icon = {},
-                    ) { Text(it.label, style = MaterialTheme.typography.labelMedium, maxLines = 1) }
+                    ) { Text(str(it.label), style = MaterialTheme.typography.labelMedium, maxLines = 1) }
                 }
             }
+            LanguageLine()
         }
 
-        Group("Privacy") {
+        Group(str(R.string.privacy)) {
             // Without a lock on the phone nothing could be asked: never look protected when it isn't
             var lockable by remember { mutableStateOf(BiometricHelper.isAvailable(context)) }
             LifecycleResumeEffect(Unit) {
@@ -128,24 +161,24 @@ fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
                 onPauseOrDispose { }
             }
             Toggle(
-                "Lock Grab'it", if (lockable) "Asks for your fingerprint or your phone's code" else "Set a code or a fingerprint in Android's settings first",
+                str(R.string.lock_grabit), if (lockable) str(R.string.asks_for_your_fingerprint_or_your) else str(R.string.set_a_code_or_a_fingerprint),
                 lockable && viewModel.appLock.collectAsStateWithLifecycle().value, viewModel::setAppLock, enabled = lockable,
             )
             Toggle(
-                "Keep out of the gallery", if (folder != null) "Gallery apps don't see your downloads" else "Choose your own folder first, under Downloads",
+                str(R.string.keep_out_of_the_gallery), if (folder != null) str(R.string.gallery_apps_dont_see_your_downloads) else str(R.string.choose_your_own_folder_first_under),
                 viewModel.hideFromGallery.collectAsStateWithLifecycle().value, viewModel::setHideFromGallery, enabled = folder != null,
             )
         }
 
-        Group("About") {
+        Group(str(R.string.about)) {
             val engine by viewModel.engineVersion.collectAsStateWithLifecycle()
             val update by viewModel.engineUpdate.collectAsStateWithLifecycle()
-            Line("Site support", update ?: engine?.let { "Version $it, kept up to date by itself" } ?: "Not ready", viewModel::updateEngine) {
-                Text("Update", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+            Line(str(R.string.site_support), update ?: engine?.let { str(R.string.version_x_kept_up_to_date, it) } ?: str(R.string.not_ready), viewModel::updateEngine) {
+                Text(str(R.string.update), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
             }
-            Toggle("Update Grab'it by itself", "Version ${BuildConfig.VERSION_NAME}", viewModel.autoUpdate.collectAsStateWithLifecycle().value, viewModel::setAutoUpdate)
-            Line("Buy me a coffee", "Grab'it is free, without ads or limits", { context.open("https://ko-fi.com/abdouraoufatarmla") })
-            Line("Star it on GitHub", "Helps others find it", { context.open("https://github.com/fless-lab/Grab-it") })
+            Toggle(str(R.string.update_grabit_by_itself), str(R.string.version_x, BuildConfig.VERSION_NAME), viewModel.autoUpdate.collectAsStateWithLifecycle().value, viewModel::setAutoUpdate)
+            Line(str(R.string.buy_me_a_coffee), str(R.string.grabit_is_free_without_ads_or), { context.open("https://ko-fi.com/abdouraoufatarmla") })
+            Line(str(R.string.star_it_on_github), str(R.string.helps_others_find_it), { context.open("https://github.com/fless-lab/Grab-it") })
         }
         Spacer(Modifier.height(24.dp))
     }
@@ -155,6 +188,54 @@ private fun Context.open(url: String) = startActivity(Intent(Intent.ACTION_VIEW,
 
 /** How the phone's storage is shared: Grab'it's files, everything else, and what is left. */
 @Composable
+private fun LanguageLine() {
+    val activity = LocalContext.current as? Activity
+    Choice(str(R.string.language), str(R.string.language_note), Words.languages, Words.language, ::languageName) { tag -> activity?.let { Words.speak(it, tag) } }
+}
+
+/** One value among a few, in a menu. */
+@Composable
+private fun <T> Choice(title: String, detail: String, values: List<T>, current: T, name: (T) -> String, onPick: (T) -> Unit) {
+    var choosing by remember { mutableStateOf(false) }
+    Line(title, detail, { choosing = true }) {
+        Box {
+            Text(name(current), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+            DropdownMenu(choosing, { choosing = false }) {
+                values.forEach { value ->
+                    DropdownMenuItem(
+                        { Text(name(value)) }, { choosing = false; if (value != current) onPick(value) },
+                        trailingIcon = { if (value == current) Icon(Icons.Rounded.Check, str(R.string.current_choice), tint = MaterialTheme.colorScheme.primary) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** An hour of the day, in the way the phone writes it. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TimeButton(@StringRes label: Int, minute: Int, modifier: Modifier, onPick: (Int) -> Unit) {
+    var choosing by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val shown = remember(minute) { DateFormat.getTimeFormat(context).format(Calendar.getInstance().apply { set(Calendar.HOUR_OF_DAY, minute / 60); set(Calendar.MINUTE, minute % 60) }.time) }
+    FilledTonalButton({ choosing = true }, modifier, shape = RoundedCornerShape(12.dp)) { Text(str(label, shown), maxLines = 1) }
+    if (choosing) {
+        val time = rememberTimePickerState(minute / 60, minute % 60, DateFormat.is24HourFormat(context))
+        AlertDialog(
+            { choosing = false },
+            confirmButton = { TextButton({ choosing = false; onPick(time.hour * 60 + time.minute) }) { Text(str(R.string.ok)) } },
+            dismissButton = { TextButton({ choosing = false }) { Text(str(R.string.cancel)) } },
+            text = { TimePicker(time) },
+        )
+    }
+}
+
+/** Each language in its own words, so that everyone finds theirs. */
+private fun languageName(tag: String): String =
+    if (tag.isEmpty()) str(R.string.same_as_phone) else Locale.forLanguageTag(tag).let { it.getDisplayName(it).replaceFirstChar(Char::titlecase) }
+
+@Composable
 private fun Storage(viewModel: SettingsViewModel) {
     val ours by viewModel.totalBytes.collectAsStateWithLifecycle()
     val files by viewModel.totalDownloads.collectAsStateWithLifecycle()
@@ -163,7 +244,7 @@ private fun Storage(viewModel: SettingsViewModel) {
     }
     val (total, free) = space ?: return
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("${formatBytes(free)} free", style = MaterialTheme.typography.headlineSmall)
+        Text(str(R.string.x_free, formatBytes(free)), style = MaterialTheme.typography.headlineSmall)
         Row(Modifier.fillMaxWidth().height(14.dp).clip(RoundedCornerShape(7.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
             val mine = (ours.toFloat() / total).coerceIn(0f, 1f)
             val others = ((total - free - ours).toFloat() / total).coerceIn(0f, 1f - mine)
@@ -173,7 +254,7 @@ private fun Storage(viewModel: SettingsViewModel) {
             if (left > 0f) Spacer(Modifier.weight(left))
         }
         Text(
-            if (files == 0) "Nothing downloaded yet" else "Grab'it uses ${formatBytes(ours)} for $files ${if (files == 1) "file" else "files"}",
+            if (files == 0) str(R.string.nothing_downloaded_yet) else str(R.string.grabit_uses, formatBytes(ours), plural(R.plurals.files, files)),
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
@@ -186,7 +267,7 @@ private fun Group(title: String, content: @Composable ColumnScope.() -> Unit) {
 }
 
 @Composable
-private fun Words(title: String, detail: String, modifier: Modifier) = Column(modifier) {
+private fun Explained(title: String, detail: String, modifier: Modifier) = Column(modifier) {
     Text(title, style = MaterialTheme.typography.titleMedium)
     Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
@@ -196,7 +277,7 @@ private fun Line(title: String, detail: String, onClick: (() -> Unit)? = null, e
     Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).heightIn(min = 64.dp).padding(16.dp, 10.dp),
     verticalAlignment = Alignment.CenterVertically,
 ) {
-    Words(title, detail, Modifier.weight(1f))
+    Explained(title, detail, Modifier.weight(1f))
     Spacer(Modifier.width(12.dp))
     end()
 }
@@ -206,7 +287,7 @@ private fun Toggle(title: String, detail: String, on: Boolean, onChange: (Boolea
     Modifier.fillMaxWidth().toggleable(on, enabled, Role.Switch, onChange).heightIn(min = 64.dp).padding(16.dp, 10.dp),
     verticalAlignment = Alignment.CenterVertically,
 ) {
-    Words(title, detail, Modifier.weight(1f))
+    Explained(title, detail, Modifier.weight(1f))
     Spacer(Modifier.width(12.dp))
     Switch(on, onCheckedChange = null, enabled = enabled)
 }

@@ -1,5 +1,7 @@
 package com.raouf.grabit.ui.playlist
 
+import com.raouf.grabit.str
+import com.raouf.grabit.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -40,14 +42,14 @@ fun PlaylistDetailScreen(
         TopAppBar(
             title = {
                 Text(
-                    downloads.firstOrNull()?.playlistTitle ?: "Playlist",
+                    downloads.firstOrNull()?.playlistTitle ?: str(R.string.playlist),
                     style = MaterialTheme.typography.titleLarge,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             },
             navigationIcon = {
-                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
+                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, str(R.string.back)) }
             },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
         )

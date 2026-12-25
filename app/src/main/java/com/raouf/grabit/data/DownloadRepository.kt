@@ -58,7 +58,7 @@ class DownloadRepository @Inject constructor(
     suspend fun enqueueLink(url: String) = enqueue(
         NewDownload(
             url = url, title = url, thumbnail = null, source = VideoSource.fromUrl(url),
-            formatId = Formats.COMPAT_DEFAULT, quality = "Best", isAudioOnly = false,
+            formatId = Formats.COMPAT_DEFAULT, quality = Formats.BEST, isAudioOnly = false,
         ),
     )
 

@@ -1,5 +1,7 @@
 package com.raouf.grabit.ui.lock
 
+import com.raouf.grabit.str
+import com.raouf.grabit.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -27,8 +29,8 @@ fun LockScreen(onUnlock: () -> Unit) {
     ) {
         GrabitMark(88.dp)
         Spacer(Modifier.height(20.dp))
-        Text("Grab'it is locked", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onBackground)
+        Text(str(R.string.grabit_is_locked), style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onBackground)
         Spacer(Modifier.height(24.dp))
-        Button(onUnlock, Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(14.dp)) { Text("Unlock") }
+        Button(onUnlock, Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(14.dp)) { Text(str(R.string.unlock)) }
     }
 }

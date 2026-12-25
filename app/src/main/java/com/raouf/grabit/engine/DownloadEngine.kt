@@ -1,5 +1,7 @@
 package com.raouf.grabit.engine
 
+import java.time.Instant
+import java.time.ZoneId
 import android.content.Context
 import android.util.Log
 import com.raouf.grabit.data.db.DownloadDao
@@ -7,7 +9,7 @@ import com.raouf.grabit.data.db.DownloadEntity
 import com.raouf.grabit.domain.model.DownloadStatus
 import com.raouf.grabit.domain.model.VideoSource
 import com.raouf.grabit.engine.model.Clock
-import com.raouf.grabit.engine.model.ConnectivityChecker
+import com.raouf.grabit.engine.model.PhoneState
 import com.raouf.grabit.engine.model.DownloadOutcomes
 import com.raouf.grabit.engine.model.DrainResult
 import com.raouf.grabit.engine.model.EngineSettings
@@ -74,7 +76,7 @@ class DownloadEngine @Inject constructor(
     private val finalizer: FileFinalizer,
     private val logs: DownloadLogStore,
     private val settings: EngineSettings,
-    private val connectivity: ConnectivityChecker,
+    private val phone: PhoneState,
     private val clock: Clock,
     private val freeSpace: FreeSpace,
     private val outcomes: DownloadOutcomes,
@@ -145,7 +147,7 @@ class DownloadEngine @Inject constructor(
 
     /**
      * The host is being stopped by the system: active downloads go back to the queue, keeping their bytes.
-     * [networkLost] is what the system reports, sometimes before [connectivity] notices.
+     * [networkLost] is what the system reports, sometimes before [phone] notices.
      */
     suspend fun stopAllForSystem(networkLost: Boolean = false) {
         stopRequested = true
@@ -162,21 +164,33 @@ class DownloadEngine @Inject constructor(
         interrupted.size
     }
 
-    /** Starts what the network now allows, and stops using a metered network in Wi-Fi-only mode. */
-    suspend fun onConnectivityChanged() {
+    /** Starts what the network and the user's rules now allow, and stops what they no longer do. */
+    suspend fun onConditionsChanged() {
         val reason = blockingReason()
         if (reason == null) {
             releaseSatisfiedWaits()
             return
         }
-        // Offline, running downloads get a chance to survive a short cut; on a metered network they must stop now.
-        if (reason == WaitReason.WIFI) {
+        // Offline, running downloads get a chance to survive a short cut; the user's own rules apply now.
+        if (reason != WaitReason.NETWORK) {
             stateLock.withLock { running.values.toList().onEach { it.cancel() } }.joinAll()
         }
         holdIfBlocked()
     }
 
-    /** Queued downloads that the network does not allow say so instead of looking stuck in the queue. */
+    /** Running transfers start again where they were: the limit is given to them at the start. */
+    suspend fun onSpeedLimitChanged() {
+        stateLock.withLock {
+            running.filterKeys { dao.getById(it)?.status == DownloadStatus.DOWNLOADING.name }.values.toList().onEach { it.cancel() }
+        }.joinAll()
+        wake.trySend(Unit)
+    }
+
+    /** True when there is nothing to do before the charger or the chosen hours. */
+    suspend fun heldByRules(): Boolean =
+        blockingReason() in rules && dao.getByStatuses(active.toList() + DownloadStatus.QUEUED.name).isEmpty()
+
+    /** Queued downloads that are not allowed now say so instead of looking stuck in the queue. */
     private suspend fun holdIfBlocked(reported: WaitReason? = null) {
         val reason = blockingReason() ?: reported ?: return
         stateLock.withLock {
@@ -190,6 +204,7 @@ class DownloadEngine @Inject constructor(
     suspend fun drain(): DrainResult = drainLock.withLock {
         stopRequested = false
         releaseSatisfiedWaits()
+        holdIfBlocked()
         var releasedAt = clock.now()
         supervisorScope {
             while (true) {
@@ -374,7 +389,7 @@ class DownloadEngine @Inject constructor(
         if (row.downloadedBytes - startBytes(row) >= PROGRESS_RESETS_ATTEMPTS_BYTES) dao.resetAttempt(id)
         val attempt = (dao.getById(id)?.attempt ?: return) + 1
 
-        val decision = if (kind == ErrorKind.NETWORK && connectivity.isOnline()) {
+        val decision = if (kind == ErrorKind.NETWORK && phone.isOnline()) {
             onlineNetworkBackoff(attempt)
         } else {
             ErrorPolicy.decide(kind, attempt)
@@ -453,20 +468,26 @@ class DownloadEngine @Inject constructor(
     }
 
     private suspend fun releaseSatisfiedWaits() {
+        val blocking = blockingReason()
         dao.getByStatuses(listOf(DownloadStatus.WAITING.name)).forEach { row ->
             val released = when (row.waitReason) {
-                WaitReason.STORAGE.name -> hasRoom(row.id, row.totalBytes)
-                else -> blockingReason() == null
+                WaitReason.STORAGE.name ->
+                    hasRoom(row.id, row.totalBytes) && (blocking == null || finishedWorkFile(workDir(row.id)) != null)
+                else -> blocking == null
             }
             if (released) requeue(row.id, resetAttempts = false)
         }
     }
 
     private suspend fun blockingReason(): WaitReason? = when {
-        !connectivity.isOnline() -> WaitReason.NETWORK
-        settings.wifiOnly() && !connectivity.isUnmetered() -> WaitReason.WIFI
+        !phone.isOnline() -> WaitReason.NETWORK
+        settings.wifiOnly() && !phone.isUnmetered() -> WaitReason.WIFI
+        settings.chargingOnly() && !phone.isPluggedIn() -> WaitReason.CHARGING
+        settings.hours()?.contains(minuteOfDay()) == false -> WaitReason.HOURS
         else -> null
     }
+
+    private fun minuteOfDay(): Int = Instant.ofEpochMilli(clock.now()).atZone(ZoneId.systemDefault()).run { hour * 60 + minute }
 
     // The merged file exists next to its source streams for a while, so the full size is needed on top of what remains.
     // What the other running downloads still have to write is not free either.
@@ -523,6 +544,7 @@ class DownloadEngine @Inject constructor(
             DownloadStatus.POST_PROCESSING.name, DownloadStatus.FINALIZING.name,
         )
         private val unfinished = active + DownloadStatus.QUEUED.name + DownloadStatus.WAITING.name
+        private val rules = setOf(WaitReason.CHARGING, WaitReason.HOURS)
         private val stopped = setOf(DownloadStatus.PAUSED.name, DownloadStatus.WAITING.name, DownloadStatus.FAILED.name)
     }
 }

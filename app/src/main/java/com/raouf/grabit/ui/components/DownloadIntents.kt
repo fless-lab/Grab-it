@@ -1,5 +1,7 @@
 package com.raouf.grabit.ui.components
 
+import com.raouf.grabit.str
+import com.raouf.grabit.R
 import android.app.DownloadManager
 import android.content.ActivityNotFoundException
 import android.content.ClipData
@@ -20,7 +22,7 @@ fun shareFile(context: Context, download: Download) {
         .setType(mimeOf(download))
         .putExtra(Intent.EXTRA_STREAM, uri)
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    context.open(Intent.createChooser(intent, "Share"))
+    context.open(Intent.createChooser(intent, str(R.string.share)))
 }
 
 fun openWith(context: Context, download: Download) {
@@ -28,7 +30,7 @@ fun openWith(context: Context, download: Download) {
     val intent = Intent(Intent.ACTION_VIEW)
         .setDataAndType(uri, mimeOf(download))
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    context.open(Intent.createChooser(intent, "Open with"))
+    context.open(Intent.createChooser(intent, str(R.string.open_with)))
 }
 
 fun openFolder(context: Context, download: Download) {
@@ -51,7 +53,7 @@ fun copyText(context: Context, label: String, text: String) {
     context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(label, text))
     // Android 13+ shows its own confirmation.
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-        Toast.makeText(context, "$label copied", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, str(R.string.x_copied, label), Toast.LENGTH_SHORT).show()
     }
 }
 
@@ -67,6 +69,6 @@ private fun Context.open(intent: Intent) {
     try {
         startActivity(intent)
     } catch (_: ActivityNotFoundException) {
-        Toast.makeText(this, "No app on this phone can open it", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, str(R.string.no_app_on_this_phone_can), Toast.LENGTH_SHORT).show()
     }
 }

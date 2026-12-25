@@ -1,5 +1,9 @@
 package com.raouf.grabit.ui.settings
 
+import com.raouf.grabit.engine.DownloadEngine
+import com.raouf.grabit.engine.model.DownloadHours
+import com.raouf.grabit.str
+import com.raouf.grabit.R
 import com.raouf.grabit.ui.player.PlayerChoices
 import com.raouf.grabit.ui.theme.ThemeMode
 import androidx.lifecycle.ViewModel
@@ -23,6 +27,7 @@ class SettingsViewModel @Inject constructor(
     private val repository: DownloadRepository,
     private val gate: EngineGate,
     private val scheduler: DownloadScheduler,
+    private val engine: DownloadEngine,
     private val player: PlayerChoices,
 ) : ViewModel() {
 
@@ -79,10 +84,34 @@ class SettingsViewModel @Inject constructor(
     fun setAppLock(v: Boolean) { viewModelScope.launch { prefs.setAppLock(v) } }
     fun setHideFromGallery(v: Boolean) { viewModelScope.launch { prefs.setHideFromGallery(v) } }
     fun setAutoUpdate(v: Boolean) { viewModelScope.launch { prefs.setAutoUpdate(v) } }
-    fun setWifiOnly(v: Boolean) {
+    val chargingOnly = prefs.chargingOnly
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+    val hoursOn = prefs.hoursOn
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+    val hours = prefs.hours
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), DownloadHours(23 * 60, 7 * 60))
+    val speedLimit = prefs.speedLimit
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0L)
+
+    /** Bytes per second. */
+    val speedLimits = listOf(0L, 512L shl 10, 1L shl 20, 2L shl 20, 5L shl 20, 10L shl 20)
+
+    fun setWifiOnly(v: Boolean) = setRule { setWifiOnly(v) }
+    fun setChargingOnly(v: Boolean) = setRule { setChargingOnly(v) }
+    fun setHoursOn(v: Boolean) = setRule { setHoursOn(v) }
+    fun setHours(hours: DownloadHours) = setRule { setHours(hours) }
+
+    private fun setRule(change: suspend UserPreferences.() -> Unit) {
         viewModelScope.launch {
-            prefs.setWifiOnly(v)
-            scheduler.onNetworkSettingChanged()
+            prefs.change()
+            scheduler.onRulesChanged()
+        }
+    }
+
+    fun setSpeedLimit(bytesPerSecond: Long) {
+        viewModelScope.launch {
+            prefs.setSpeedLimit(bytesPerSecond)
+            engine.onSpeedLimitChanged()
         }
     }
 
@@ -105,14 +134,14 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             _engineUpdate.value = UPDATING
             _engineUpdate.value = when (gate.update(force = true)) {
-                UpdateOutcome.UPDATED -> "Updated"
-                UpdateOutcome.ALREADY_UP_TO_DATE, UpdateOutcome.SKIPPED_RECENT -> "Already up to date"
-                UpdateOutcome.FAILED -> "Update failed. Check your connection, then retry."
+                UpdateOutcome.UPDATED -> str(R.string.updated)
+                UpdateOutcome.ALREADY_UP_TO_DATE, UpdateOutcome.SKIPPED_RECENT -> str(R.string.already_up_to_date)
+                UpdateOutcome.FAILED -> str(R.string.update_failed_check_your_connection_then)
             }
         }
     }
 
     private companion object {
-        const val UPDATING = "Updating, once current downloads finish…"
+        val UPDATING get() = str(R.string.updating_once_current_downloads_finish)
     }
 }

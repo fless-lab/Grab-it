@@ -1,5 +1,9 @@
 package com.raouf.grabit.ui.components
 
+import com.raouf.grabit.engine.Formats
+import androidx.annotation.StringRes
+import com.raouf.grabit.str
+import com.raouf.grabit.R
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -117,27 +121,27 @@ fun DownloadListItem(
                         onClick = { close(); run() },
                     )
                 if (completed && !download.fileMissing) {
-                    Item(Icons.AutoMirrored.Rounded.OpenInNew, "Open with") { openWith(context, download) }
-                    Item(Icons.Rounded.FolderOpen, "Open folder") { openFolder(context, download) }
+                    Item(Icons.AutoMirrored.Rounded.OpenInNew, str(R.string.open_with)) { openWith(context, download) }
+                    Item(Icons.Rounded.FolderOpen, str(R.string.open_folder)) { openFolder(context, download) }
                 }
-                if (!download.isHidden) Item(Icons.AutoMirrored.Rounded.PlaylistAdd, "Add to a list") { addToList = true }
+                if (!download.isHidden) Item(Icons.AutoMirrored.Rounded.PlaylistAdd, str(R.string.add_to_a_list)) { addToList = true }
                 if (download.isHidden) {
-                    Item(Icons.Rounded.LockOpen, "Take out of Safe Zone") { actions.unhide(download.id) }
+                    Item(Icons.Rounded.LockOpen, str(R.string.take_out_of_safe_zone)) { actions.unhide(download.id) }
                 } else if (completed) {
-                    Item(Icons.Rounded.Lock, "Move to Safe Zone") { actions.hide(download.id) }
+                    Item(Icons.Rounded.Lock, str(R.string.move_to_safe_zone)) { actions.hide(download.id) }
                 }
-                if (!completed) Item(Icons.Rounded.PlayArrow, if (download.isAudioOnly) "Listen now" else "Watch now") { onWatch(download) }
-                if (completed) Item(Icons.Rounded.Download, "Download again") { actions.redownload(download) }
-                Item(Icons.Rounded.ContentCopy, "Copy link") { copyText(context, "Link", download.url) }
-                Item(Icons.Rounded.Info, "Details") { showDetails = true }
-                Item(Icons.Rounded.Delete, "Delete", MaterialTheme.colorScheme.error) { confirmDelete = true }
+                if (!completed) Item(Icons.Rounded.PlayArrow, if (download.isAudioOnly) str(R.string.listen_now) else str(R.string.watch_now)) { onWatch(download) }
+                if (completed) Item(Icons.Rounded.Download, str(R.string.download_again)) { actions.redownload(download) }
+                Item(Icons.Rounded.ContentCopy, str(R.string.copy_link)) { copyText(context, str(R.string.link), download.url) }
+                Item(Icons.Rounded.Info, str(R.string.details)) { showDetails = true }
+                Item(Icons.Rounded.Delete, str(R.string.delete), MaterialTheme.colorScheme.error) { confirmDelete = true }
             },
         )
     }
 
     if (confirmDelete) {
         DeleteDialog(
-            title = if (completed) "Delete download?" else "Cancel this download?",
+            title = if (completed) str(R.string.delete_download) else str(R.string.cancel_this_download),
             name = download.title,
             hasFiles = completed && !download.fileMissing,
             onConfirm = { withFile -> confirmDelete = false; actions.delete(download.id, withFile) },
@@ -157,16 +161,16 @@ fun DeleteBackground() {
             .padding(end = 24.dp),
         contentAlignment = Alignment.CenterEnd,
     ) {
-        Icon(Icons.Rounded.Delete, "Delete", tint = MaterialTheme.colorScheme.error)
+        Icon(Icons.Rounded.Delete, str(R.string.delete), tint = MaterialTheme.colorScheme.error)
     }
 }
 
-private enum class MainAction(val icon: ImageVector, val label: String) {
-    PAUSE(Icons.Rounded.Pause, "Pause"),
-    RESUME(Icons.Rounded.PlayArrow, "Resume"),
-    RETRY(Icons.Rounded.Refresh, "Retry"),
-    REDOWNLOAD(Icons.Rounded.Download, "Download again"),
-    SHARE(Icons.Rounded.Share, "Share"),
+private enum class MainAction(val icon: ImageVector, @StringRes val label: Int) {
+    PAUSE(Icons.Rounded.Pause, R.string.pause),
+    RESUME(Icons.Rounded.PlayArrow, R.string.resume),
+    RETRY(Icons.Rounded.Refresh, R.string.retry),
+    REDOWNLOAD(Icons.Rounded.Download, R.string.download_again),
+    SHARE(Icons.Rounded.Share, R.string.share),
 }
 
 private fun mainActionOf(download: Download): MainAction = when (download.status) {
@@ -216,7 +220,7 @@ private fun DownloadCard(
             )
             Spacer(Modifier.height(2.dp))
             Text(
-                listOf(download.siteName, download.quality).filter { it.isNotBlank() && it != "Best" }.joinToString(", "),
+                listOf(download.siteName, download.quality).filter { it.isNotBlank() && it != Formats.BEST }.joinToString(", "),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
@@ -241,11 +245,11 @@ private fun DownloadCard(
             }
         }
         IconButton(onClick = onMainAction) {
-            Icon(action.icon, action.label, tint = MaterialTheme.colorScheme.onSurface)
+            Icon(action.icon, str(action.label), tint = MaterialTheme.colorScheme.onSurface)
         }
         Box {
             IconButton(onClick = { menuOpen = true }, modifier = Modifier.width(36.dp)) {
-                Icon(Icons.Rounded.MoreVert, "More", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Icon(Icons.Rounded.MoreVert, str(R.string.more), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             DropdownMenu(menuOpen, onDismissRequest = { menuOpen = false }) { menu { menuOpen = false } }
         }

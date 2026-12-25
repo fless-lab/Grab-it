@@ -1,5 +1,6 @@
 package com.raouf.grabit.engine.host
 
+import kotlinx.coroutines.flow.merge
 import android.util.Log
 import android.os.PowerManager
 import android.net.wifi.WifiManager
@@ -9,7 +10,7 @@ import android.content.pm.ServiceInfo
 import android.os.IBinder
 import androidx.core.app.ServiceCompat
 import com.raouf.grabit.engine.DownloadEngine
-import com.raouf.grabit.engine.model.ConnectivityChecker
+import com.raouf.grabit.engine.model.PhoneState
 import com.raouf.grabit.engine.model.DrainResult
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
@@ -27,8 +28,9 @@ class DownloadForegroundService : Service() {
 
     @Inject lateinit var host: EngineHost
     @Inject lateinit var engine: DownloadEngine
-    @Inject lateinit var connectivity: ConnectivityChecker
+    @Inject lateinit var phone: PhoneState
     @Inject lateinit var notifications: EngineNotifications
+    @Inject lateinit var hoursAlarm: HoursAlarm
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
@@ -46,7 +48,8 @@ class DownloadForegroundService : Service() {
         scope.launch {
             while (awake { host.run() } == DrainResult.WAITING_CONSTRAINT) {
                 notifications.showWaiting()
-                withTimeoutOrNull(RECHECK_MS) { connectivity.changes.first() }
+                hoursAlarm.set()
+                withTimeoutOrNull(RECHECK_MS) { merge(phone.changes, hoursAlarm.rings).first() }
             }
             stopSelf(startId)
         }

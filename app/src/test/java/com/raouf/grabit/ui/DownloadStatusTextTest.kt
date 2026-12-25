@@ -1,5 +1,12 @@
 package com.raouf.grabit.ui
 
+import com.raouf.grabit.Words
+import androidx.test.core.app.ApplicationProvider
+import org.junit.Before
+import org.robolectric.annotation.Config
+import org.robolectric.RobolectricTestRunner
+import org.junit.runner.RunWith
+import android.app.Application
 import com.raouf.grabit.domain.model.Download
 import com.raouf.grabit.domain.model.DownloadStatus
 import com.raouf.grabit.domain.model.VideoSource
@@ -12,7 +19,12 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], application = Application::class)
 class DownloadStatusTextTest {
+
+    @Before
+    fun language() = Words.start(ApplicationProvider.getApplicationContext())
 
     private val base = Download(url = "u", title = "t", thumbnail = null, source = VideoSource.OTHER, status = DownloadStatus.QUEUED)
 

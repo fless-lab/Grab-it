@@ -1,5 +1,7 @@
 package com.raouf.grabit.data.security
 
+import com.raouf.grabit.str
+import com.raouf.grabit.R
 import android.content.Context
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
@@ -16,8 +18,8 @@ object BiometricHelper {
 
     fun authenticate(
         activity: FragmentActivity,
-        title: String = "Authentication required",
-        subtitle: String = "Verify your identity",
+        title: String = str(R.string.authentication_required),
+        subtitle: String = str(R.string.verify_your_identity),
         onSuccess: () -> Unit,
         onError: (String) -> Unit = {},
     ) {

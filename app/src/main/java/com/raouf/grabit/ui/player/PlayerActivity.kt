@@ -1,5 +1,6 @@
 package com.raouf.grabit.ui.player
 
+import com.raouf.grabit.str
 import java.io.InputStream
 import java.io.ByteArrayOutputStream
 import android.graphics.Typeface
@@ -292,7 +293,7 @@ class PlayerActivity : ComponentActivity() {
         enableEdgeToEdge()
 
         val filePath = intent.getStringExtra("filePath") ?: run { finish(); return }
-        title = intent.getStringExtra("title") ?: "Video"
+        title = intent.getStringExtra("title") ?: str(R.string.video)
         val streaming = intent.getBooleanExtra("streaming", false)
         val videoUrl = intent.getStringExtra("videoUrl")
         isAudioOnly = intent.getBooleanExtra("isAudioOnly", false)
@@ -398,9 +399,9 @@ class PlayerActivity : ComponentActivity() {
                 if (watch != null) return // It tries something else
                 Log.e(TAG, "Playback failed", error)
                 playbackError = when {
-                    intent.getBooleanExtra("streaming", false) -> "The site stopped sending the video. Retry in a moment."
-                    external || files.exists(source) -> "This phone can't play this file."
-                    else -> "This file was moved or deleted."
+                    intent.getBooleanExtra("streaming", false) -> str(R.string.site_stopped)
+                    external || files.exists(source) -> str(R.string.this_phone_cant_play_this_file)
+                    else -> str(R.string.this_file_was_moved_or_deleted)
                 }
             }
         })
@@ -470,7 +471,7 @@ class PlayerActivity : ComponentActivity() {
                                 IconButton(onClick = { finish() }) {
                                     androidx.compose.material3.Icon(
                                         Icons.AutoMirrored.Rounded.ArrowBack,
-                                        contentDescription = "Back",
+                                        contentDescription = str(R.string.back),
                                         tint = Color.White,
                                     )
                                 }
@@ -480,7 +481,7 @@ class PlayerActivity : ComponentActivity() {
                                     IconButton(onClick = { enterPip() }) {
                                         androidx.compose.material3.Icon(
                                             Icons.Rounded.PictureInPictureAlt,
-                                            contentDescription = "Picture in Picture",
+                                            contentDescription = str(R.string.picture_in_picture),
                                             tint = Color.White,
                                         )
                                     }
@@ -520,18 +521,18 @@ class PlayerActivity : ComponentActivity() {
                                         textAlign = TextAlign.Center,
                                     )
                                     Spacer(Modifier.height(16.dp))
-                                    if (queue.size > 1) PlayerAction("Play the next one") { move { it.seekToNextMediaItem() } }
+                                    if (queue.size > 1) PlayerAction(str(R.string.play_the_next_one)) { move { it.seekToNextMediaItem() } }
                                     if (streaming) {
-                                        PlayerAction("Retry") { recreate() }
+                                        PlayerAction(str(R.string.retry)) { recreate() }
                                     } else if (!external) {
-                                        PlayerAction("Watch online") {
+                                        PlayerAction(str(R.string.watch_online)) {
                                             // The file is gone: only the site is left
                                             intent.putExtra("streaming", true).putExtra("downloadId", -1L)
                                             recreate()
                                         }
-                                        PlayerAction("Download again") { downloadAgain() }
+                                        PlayerAction(str(R.string.download_again)) { downloadAgain() }
                                     }
-                                    PlayerAction("Go back") { finish() }
+                                    PlayerAction(str(R.string.go_back)) { finish() }
                                 }
                             }
                             isAudioOnly -> {
@@ -619,7 +620,8 @@ class PlayerActivity : ComponentActivity() {
         val path = finished?.filePath
         if (path == null) {
             player.stop()
-            playbackError = "This download was deleted."
+            if (isInPip) return@launch finish() // A frozen picture would stay on the screen
+            playbackError = str(R.string.this_download_was_deleted)
             return@launch
         }
         positions.forget(source)
@@ -763,7 +765,7 @@ class PlayerActivity : ComponentActivity() {
             }
         }
         if (file == null) {
-            Toast.makeText(this@PlayerActivity, "This is not a subtitle file that Grab'it can read.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this@PlayerActivity, str(R.string.this_is_not_a_subtitle_file), Toast.LENGTH_LONG).show()
             return@launch
         }
         added = file
@@ -823,7 +825,7 @@ class PlayerActivity : ComponentActivity() {
         val at = formatClock(player.currentPosition)
         lifecycleScope.launch {
             val saved = capture(this@PlayerActivity, surface, size.width, size.height, title, at)
-            Toast.makeText(this@PlayerActivity, if (saved) "Saved in Pictures/Grabit" else "The picture could not be saved", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this@PlayerActivity, if (saved) str(R.string.saved_in_pictures_grabit) else str(R.string.the_picture_could_not_be_saved), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -896,27 +898,27 @@ class PlayerActivity : ComponentActivity() {
 
         val rewindAction = RemoteAction(
             Icon.createWithResource(this, R.drawable.ic_pip_rewind),
-            "Rewind", "Rewind 10 seconds",
+            str(R.string.rewind), str(R.string.rewind_10_seconds),
             PendingIntent.getBroadcast(this, 0, Intent(ACTION_PIP_REWIND), PendingIntent.FLAG_IMMUTABLE),
         )
 
         val playPauseAction = if (isPlaying) {
             RemoteAction(
                 Icon.createWithResource(this, R.drawable.ic_pip_pause),
-                "Pause", "Pause playback",
+                str(R.string.pause), str(R.string.pause_playback),
                 PendingIntent.getBroadcast(this, 1, Intent(ACTION_PIP_PAUSE), PendingIntent.FLAG_IMMUTABLE),
             )
         } else {
             RemoteAction(
                 Icon.createWithResource(this, R.drawable.ic_pip_play),
-                "Play", "Resume playback",
+                str(R.string.play), str(R.string.resume_playback),
                 PendingIntent.getBroadcast(this, 2, Intent(ACTION_PIP_PLAY), PendingIntent.FLAG_IMMUTABLE),
             )
         }
 
         val forwardAction = RemoteAction(
             Icon.createWithResource(this, R.drawable.ic_pip_forward),
-            "Forward", "Forward 10 seconds",
+            str(R.string.forward), str(R.string.forward_10_seconds),
             PendingIntent.getBroadcast(this, 3, Intent(ACTION_PIP_FORWARD), PendingIntent.FLAG_IMMUTABLE),
         )
 

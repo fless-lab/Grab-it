@@ -1,6 +1,5 @@
 package com.raouf.grabit.data.downloader
 
-import android.util.Log
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.raouf.grabit.watch.OnlineStream
@@ -8,7 +7,6 @@ import com.raouf.grabit.domain.model.PlaylistEntry
 import com.raouf.grabit.domain.model.PlaylistInfo
 import com.raouf.grabit.domain.model.SearchResult
 import com.raouf.grabit.domain.model.SearchSite
-import com.raouf.grabit.domain.model.VideoFormat
 import com.raouf.grabit.domain.model.VideoInfo
 import com.raouf.grabit.domain.model.VideoSource
 import com.raouf.grabit.domain.model.listAround
@@ -43,7 +41,6 @@ class VideoExtractor @Inject constructor(
 ) {
 
     companion object {
-        private const val TAG = "VideoExtractor"
         private const val CACHE_TTL_MS = 60 * 60 * 1000L // 1 hour
         private const val CACHE_MAX_SIZE = 20
         private const val LIST_LIMIT = 500
@@ -135,7 +132,7 @@ class VideoExtractor @Inject constructor(
         val uploader = json.string("uploader")
         val source = VideoSource.fromUrl(url)
 
-        val formats = parseFormats(json, duration)
+        val formats = qualitiesOf(json, duration, !settings.maxQuality())
         val subtitleLangs = parseSubtitleLanguages(json)
 
         val info = VideoInfo(
@@ -167,135 +164,6 @@ class VideoExtractor @Inject constructor(
         json.get("automatic_captions")?.takeIf { it.isJsonObject }?.asJsonObject?.keySet()?.let { langs.addAll(it) }
         return langs.sorted()
     }
-
-    private fun parseFormats(json: JsonObject, duration: Long?): List<VideoFormat> {
-        val formatsArray = json.get("formats")?.takeIf { it.isJsonArray }?.asJsonArray
-        if (formatsArray == null || formatsArray.size() == 0) {
-            Log.w(TAG, "No formats array, using defaults")
-            return defaultFormats()
-        }
-
-        // Parse raw format entries
-        data class RawFormat(
-            val height: Int,
-            val filesize: Long?,
-            val vcodec: String?,
-            val acodec: String?,
-            val tbr: Double?,
-        )
-
-        val rawFormats = formatsArray.mapNotNull { element ->
-            try {
-                val f = element.asJsonObject
-                val vcodec = f.string("vcodec")
-                val acodec = f.string("acodec")
-                val height = f.get("height")?.takeIf { !it.isJsonNull }?.asNumber?.toInt()
-                val filesize = f.get("filesize")?.takeIf { !it.isJsonNull }?.asNumber?.toLong()
-                    ?: f.get("filesize_approx")?.takeIf { !it.isJsonNull }?.asNumber?.toLong()
-                val tbr = f.get("tbr")?.takeIf { !it.isJsonNull }?.asNumber?.toDouble()
-
-                RawFormat(
-                    height = height ?: 0,
-                    filesize = filesize,
-                    vcodec = vcodec,
-                    acodec = acodec,
-                    tbr = tbr,
-                )
-            } catch (_: Exception) { null }
-        }
-
-        // Video formats: has video codec and height
-        val videoFormats = rawFormats.filter {
-            it.vcodec != null && it.vcodec != "none" && it.height > 0
-        }
-
-        // Audio-only formats
-        val audioFormats = rawFormats.filter {
-            (it.vcodec == null || it.vcodec == "none") && it.acodec != null && it.acodec != "none"
-        }
-
-        // Best audio size for combined estimation
-        val bestAudio = audioFormats.maxByOrNull { it.filesize ?: it.tbr?.toLong() ?: 0 }
-        val bestAudioSize = bestAudio?.filesize ?: estimateSize(bestAudio?.tbr, duration)
-
-        // Find available resolutions
-        val availableHeights = videoFormats.map { it.height }.distinct().sortedDescending()
-        Log.d(TAG, "Available heights: $availableHeights")
-
-        val result = mutableListOf<VideoFormat>()
-
-        // Smart "Best" format: pick size from any format at max resolution
-        val maxHeight = videoFormats.maxOfOrNull { it.height } ?: 0
-        val bestTierFormats = videoFormats.filter { it.height >= maxHeight - 80 }
-        val bestVideoSize = bestTierFormats.firstNotNullOfOrNull { it.filesize }
-            ?: bestTierFormats.mapNotNull { estimateSize(it.tbr, duration) }.maxOrNull()
-        val bestTotalSize = sumSizes(bestVideoSize, bestAudioSize)
-
-        result.add(VideoFormat(
-            formatId = Formats.COMPAT_DEFAULT,
-            ext = "mp4",
-            quality = "Best",
-            filesize = bestTotalSize,
-            isAudioOnly = false,
-        ))
-
-        // Per-resolution smart formats
-        val tiers = listOf(2160 to "4K", 1440 to "1440p", 1080 to "1080p", 720 to "720p", 480 to "480p", 360 to "360p")
-        val addedLabels = mutableSetOf<String>()
-
-        for ((targetHeight, label) in tiers) {
-            // Find all formats at or near this height
-            val matching = videoFormats.filter { it.height in (targetHeight - 80)..targetHeight }
-            if (matching.isEmpty()) continue
-
-            if (label in addedLabels) continue
-            addedLabels.add(label)
-
-            // Pick size from the format with best data: prefer filesize, then tbr estimation
-            val videoSize = matching.firstNotNullOfOrNull { it.filesize }
-                ?: matching.mapNotNull { estimateSize(it.tbr, duration) }.maxOrNull()
-
-            val totalSize = sumSizes(videoSize, bestAudioSize)
-
-            result.add(VideoFormat(
-                formatId = "bv*[height<=$targetHeight]+ba/b[height<=$targetHeight]",
-                ext = "mp4",
-                quality = label,
-                filesize = totalSize,
-                isAudioOnly = false,
-            ))
-        }
-
-        // Audio formats
-        val bestAudioFilesize = bestAudioSize ?: audioFormats.firstOrNull()?.filesize
-        result.add(VideoFormat(
-            formatId = Formats.AUDIO,
-            ext = "mp3",
-            quality = "Audio MP3",
-            filesize = bestAudioFilesize,
-            isAudioOnly = true,
-        ))
-
-        Log.d(TAG, "Parsed ${result.size} format options")
-        return result
-    }
-
-    private fun estimateSize(tbrKbps: Double?, durationSec: Long?): Long? {
-        if (tbrKbps == null || durationSec == null || durationSec <= 0) return null
-        return (tbrKbps * 1000 / 8 * durationSec).toLong()
-    }
-
-    private fun sumSizes(a: Long?, b: Long?): Long? {
-        if (a == null && b == null) return null
-        return (a ?: 0) + (b ?: 0)
-    }
-
-    private fun defaultFormats(): List<VideoFormat> = listOf(
-        VideoFormat(Formats.COMPAT_DEFAULT, "mp4", "Best", null, false),
-        VideoFormat("bv*[height<=720]+ba/b[height<=720]", "mp4", "720p", null, false),
-        VideoFormat("bv*[height<=480]+ba/b[height<=480]", "mp4", "480p", null, false),
-        VideoFormat(Formats.AUDIO, "mp3", "Audio MP3", null, true),
-    )
 
     /** Several videos, each with its own page; those of one post share theirs. */
     private fun hasSeveralPages(root: JsonObject): Boolean =

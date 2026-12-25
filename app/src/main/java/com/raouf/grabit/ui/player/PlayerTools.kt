@@ -1,5 +1,8 @@
 package com.raouf.grabit.ui.player
 
+import androidx.annotation.StringRes
+import com.raouf.grabit.str
+import com.raouf.grabit.R
 import android.content.ContentValues
 import android.content.Context
 import android.graphics.Bitmap
@@ -30,12 +33,12 @@ import java.util.Locale
 import kotlin.coroutines.resume
 
 /** Ready-made settings; the gain in decibels for a frequency in hertz. */
-enum class EqPreset(val label: String, val gain: (hz: Int) -> Int) {
-    FLAT("Off", { 0 }),
-    BASS("Bass", { if (it < 120) 7 else if (it < 400) 4 else 0 }),
-    VOICES("Voices", { if (it < 150) -5 else if (it in 700..5000) 5 else 0 }),
-    BRIGHT("Bright", { if (it > 8000) 6 else if (it > 2500) 4 else 0 }),
-    NIGHT("Night", { if (it < 200) -7 else if (it in 700..5000) 3 else 0 }),
+enum class EqPreset(@StringRes val label: Int, val gain: (hz: Int) -> Int) {
+    FLAT(R.string.off, { 0 }),
+    BASS(R.string.bass, { if (it < 120) 7 else if (it < 400) 4 else 0 }),
+    VOICES(R.string.voices, { if (it < 150) -5 else if (it in 700..5000) 5 else 0 }),
+    BRIGHT(R.string.bright, { if (it > 8000) 6 else if (it > 2500) 4 else 0 }),
+    NIGHT(R.string.night, { if (it < 200) -7 else if (it in 700..5000) 3 else 0 }),
 }
 
 class EqBand(val hz: Int, val gain: Int)
@@ -154,7 +157,7 @@ suspend fun capture(context: Context, surface: SurfaceView, width: Int, height: 
         }
     }
     return copied && withContext(Dispatchers.IO) {
-        val name = "${title.replace(Regex("[^\\p{L}\\p{N} _-]"), "").trim().take(60).ifEmpty { "Video" }} ${at.replace(':', '-')}.jpg"
+        val name = "${title.replace(Regex("[^\\p{L}\\p{N} _-]"), "").trim().take(60).ifEmpty { str(R.string.video) }} ${at.replace(':', '-')}.jpg"
         val values = ContentValues().apply {
             put(MediaStore.Images.Media.DISPLAY_NAME, name)
             put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")

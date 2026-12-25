@@ -109,6 +109,7 @@ class MediaBackend @Inject constructor(
                 isAudioOnly = item.isAudioOnly, subLangs = item.subLangs, cookiesPath = item.cookiesPath,
                 userAgent = item.userAgent, compatSort = !settings.maxQuality(), jsRuntimeArg = jsRuntime.arg(),
                 infoFile = rememberedInfo(item), referer = item.referer, chosen = prepared.format,
+                speedLimit = settings.speedLimit(),
             ),
         )
         if (item.isAudioOnly) discardInterruptedConversion(workDir)

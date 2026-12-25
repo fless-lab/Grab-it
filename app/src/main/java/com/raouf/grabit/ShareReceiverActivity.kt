@@ -23,7 +23,7 @@ class ShareReceiverActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val url = intent.getStringExtra(Intent.EXTRA_TEXT)?.let { Regex("https?://\\S+").find(it)?.value }
         if (url == null || savedInstanceState != null) {
-            if (url == null) Toast.makeText(this, "No link found in what you shared", Toast.LENGTH_SHORT).show()
+            if (url == null) Toast.makeText(this, str(R.string.no_link_found_in_what_you), Toast.LENGTH_SHORT).show()
             finish()
             return
         }
@@ -31,7 +31,7 @@ class ShareReceiverActivity : ComponentActivity() {
         lifecycleScope.launch {
             if (prefs.quickMode.first() && !isPlaylistUrl(url)) {
                 repository.enqueueLink(url)
-                Toast.makeText(this@ShareReceiverActivity, "Added to Grab'it", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this@ShareReceiverActivity, str(R.string.added_to_grabit), Toast.LENGTH_SHORT).show()
             } else {
                 startActivity(
                     Intent(this@ShareReceiverActivity, MainActivity::class.java)

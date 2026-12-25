@@ -28,6 +28,7 @@ class GrabitApp : Application(), ImageLoaderFactory {
     override fun newImageLoader() = ImageLoader.Builder(this).components { add(VideoFrameDecoder.Factory()) }.crossfade(150).build()
 
     override fun onCreate() {
+        Words.start(this) // What Hilt creates already speaks
         super.onCreate()
         registerActivityLifecycleCallbacks(appLock)
         appScope.launch { gate.init() }

@@ -1,5 +1,8 @@
 package com.raouf.grabit.ui.playlist
 
+import com.raouf.grabit.str
+import com.raouf.grabit.R
+import androidx.annotation.StringRes
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -24,18 +27,20 @@ import java.net.URISyntaxException
 import javax.inject.Inject
 
 /** What to keep of every video of a list. Heights are limits: a video that doesn't go that high comes as it is. */
-enum class ListFormat(val label: String, private val height: Int? = null) {
-    BEST("Best picture"), FULL_HD("1080p", 1080), HD("720p", 720), SMALL("480p", 480), SOUND("Sound only, MP3");
+enum class ListFormat(@StringRes private val title: Int?, private val height: Int? = null) {
+    BEST(R.string.best_picture), FULL_HD(null, 1080), HD(null, 720), SMALL(null, 480), SOUND(R.string.sound_only_mp3);
+
+    val label: String get() = title?.let { str(it) } ?: "${height}p"
 
     val formatId: String
         get() = when {
             this == SOUND -> Formats.AUDIO
             height == null -> Formats.COMPAT_DEFAULT
-            else -> "bv*[height<=?$height]+ba/b[height<=?$height]/${Formats.COMPAT_DEFAULT}"
+            else -> Formats.upTo(height)
         }
 
     /** Shown on the download. */
-    val quality: String get() = if (this == SOUND) "Audio MP3" else if (height == null) "Best" else label
+    val quality: String get() = if (this == SOUND) Formats.MP3 else if (height == null) Formats.BEST else "${height}p"
 }
 
 data class PlaylistState(

@@ -1,5 +1,6 @@
 package com.raouf.grabit.engine
 
+import com.raouf.grabit.ui.browser.FoundMedia
 import com.raouf.grabit.ui.browser.MediaFinder
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -28,11 +29,11 @@ class SiteAccessTest {
 
     @Test
     fun mediaOnAPageIsRecognised() {
-        assertEquals("MP4 video", MediaFinder.fromRequest("https://va.media.tumblr.com/a_720.mp4?x=1")?.label)
-        assertEquals("Stream", MediaFinder.fromRequest("https://v.redd.it/a/HLSPlaylist.m3u8?a=[b]")?.label)
+        assertEquals("MP4", MediaFinder.fromRequest("https://va.media.tumblr.com/a_720.mp4?x=1")?.type)
+        assertEquals(FoundMedia.Kind.STREAM, MediaFinder.fromRequest("https://v.redd.it/a/HLSPlaylist.m3u8?a=[b]")?.kind)
         assertNull(MediaFinder.fromRequest("https://a.com/seg-1.ts"))
         assertNull(MediaFinder.fromRequest("https://r1.googlevideo.com/x.mp4"))
         assertNull(MediaFinder.fromPlayer("blob:https://a.com/1"))
-        assertEquals("Video", MediaFinder.fromPlayer("https://cf-st.sc-cdn.net/d/abc.1322.IRZXSOY")?.label)
+        assertEquals(FoundMedia.Kind.VIDEO, MediaFinder.fromPlayer("https://cf-st.sc-cdn.net/d/abc.1322.IRZXSOY")?.kind)
     }
 }

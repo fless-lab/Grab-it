@@ -1,5 +1,6 @@
 package com.raouf.grabit.engine
 
+import com.raouf.grabit.engine.model.DownloadHours
 import android.app.Application
 import android.content.Context
 import androidx.room.Room
@@ -401,15 +402,87 @@ class DownloadEngineTest {
         val drain = async { engine.drain() }
         runCurrent()
         net.unmetered = false
-        engine.onConnectivityChanged()
+        engine.onConditionsChanged()
         assertEquals(DrainResult.WAITING_CONSTRAINT, drain.await())
         assertEquals("WIFI", row(id).waitReason)
 
         net.unmetered = true
-        engine.onConnectivityChanged()
+        engine.onConditionsChanged()
         assertEquals("QUEUED", row(id).status)
         engine.drain()
         assertEquals("COMPLETED", row(id).status)
+    }
+
+    @Test
+    fun unpluggingStopsDownloadsThatOnlyRunWhileCharging() = runTest {
+        settings.charging = true
+        backend.body = { _, _, _ -> if (backend.runs.size == 1) awaitCancellation() }
+        val engine = engine()
+        val id = engine.enqueue(request())
+        val drain = async { engine.drain() }
+        runCurrent()
+        net.pluggedIn = false
+        engine.onConditionsChanged()
+        assertEquals(DrainResult.WAITING_CONSTRAINT, drain.await())
+        assertEquals("CHARGING", row(id).waitReason)
+        assertTrue(engine.heldByRules())
+
+        net.pluggedIn = true
+        assertFalse(engine.heldByRules())
+        assertEquals(DrainResult.IDLE, engine.drain())
+        assertEquals("COMPLETED", row(id).status)
+    }
+
+    @Test
+    fun outsideTheChosenHoursEverythingWaits() = runTest {
+        val now = java.time.Instant.ofEpochMilli(testScheduler.currentTime).atZone(java.time.ZoneId.systemDefault()).run { hour * 60 + minute }
+        settings.hours = DownloadHours((now + 60) % 1440, (now + 120) % 1440)
+        val engine = engine()
+        val id = engine.enqueue(request())
+        assertEquals("HOURS", row(id).waitReason)
+        engine.resume(id)
+        assertEquals(DrainResult.WAITING_CONSTRAINT, engine.drain())
+        assertEquals(0, backend.runs.size)
+        settings.hours = DownloadHours(now, (now + 60) % 1440)
+        assertEquals(DrainResult.IDLE, engine.drain())
+        assertEquals("COMPLETED", row(id).status)
+    }
+
+    @Test
+    fun downloadsLeftInTheQueueAlsoRespectTheRules() = runTest {
+        val engine = engine()
+        val id = engine.enqueue(request())
+        settings.wifi = true
+        net.unmetered = false
+        assertEquals(DrainResult.WAITING_CONSTRAINT, engine.drain())
+        assertEquals(0, backend.runs.size)
+        assertEquals("WIFI", row(id).waitReason)
+    }
+
+    @Test
+    fun aNewSpeedLimitStartsTheTransferAgain() = runTest {
+        backend.body = { _, _, emit -> emit(progress(10)); if (backend.runs.size == 1) awaitCancellation() }
+        val engine = engine()
+        val id = engine.enqueue(request())
+        val drain = async { engine.drain() }
+        runCurrent()
+        engine.onSpeedLimitChanged()
+        assertEquals(DrainResult.IDLE, drain.await())
+        assertEquals(2, backend.runs.size)
+        assertEquals("COMPLETED", row(id).status)
+    }
+
+    @Test
+    fun hoursCanGoPastMidnight() {
+        val night = DownloadHours(23 * 60, 7 * 60)
+        assertTrue(23 * 60 in night)
+        assertTrue(3 * 60 in night)
+        assertFalse(7 * 60 in night)
+        assertFalse(12 * 60 in night)
+        val day = DownloadHours(9 * 60, 17 * 60)
+        assertTrue(9 * 60 in day)
+        assertFalse(17 * 60 in day)
+        assertTrue(5 in DownloadHours(60, 60))
     }
 
     @Test

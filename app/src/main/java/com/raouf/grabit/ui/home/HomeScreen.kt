@@ -1,5 +1,8 @@
 package com.raouf.grabit.ui.home
 
+import com.raouf.grabit.plural
+import com.raouf.grabit.str
+import com.raouf.grabit.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -103,15 +106,15 @@ fun HomeScreen(
 
     LaunchedEffect(clipboardUrl) {
         if (clipboardUrl.isNullOrBlank()) return@LaunchedEffect
-        val answer = snackbar.showSnackbar("You copied a video link", "Download", duration = SnackbarDuration.Long)
+        val answer = snackbar.showSnackbar(str(R.string.you_copied_a_video_link), str(R.string.download), duration = SnackbarDuration.Long)
         if (answer == SnackbarResult.ActionPerformed) onNavigateToPreview(clipboardUrl)
         onDismissClipboard()
     }
 
     playlistToDelete?.let { group ->
         DeleteDialog(
-            title = "Delete playlist?",
-            name = "${group.title} (${group.totalCount} files)",
+            title = str(R.string.delete_playlist),
+            name = str(R.string.name_and_count, group.title, plural(R.plurals.files, group.totalCount)),
             hasFiles = group.completedCount > 0,
             onConfirm = { withFiles -> viewModel.deletePlaylistGroup(group.downloads, withFiles); playlistToDelete = null },
             onDismiss = { playlistToDelete = null },
@@ -161,10 +164,10 @@ fun HomeScreen(
                 if (moving.isNotEmpty()) {
                     val files = moving.flatMap { it.files }
                     item(key = "coming") {
-                        SectionTitle("On the way") {
+                        SectionTitle(str(R.string.on_the_way)) {
                             val label = when {
-                                files.any { it.status.canPause } -> "Pause all"
-                                files.any { it.status == DownloadStatus.PAUSED } -> "Resume all"
+                                files.any { it.status.canPause } -> str(R.string.pause_all)
+                                files.any { it.status == DownloadStatus.PAUSED } -> str(R.string.resume_all)
                                 else -> null
                             }
                             if (label != null && files.size > 1) TextButton({ viewModel.pauseOrResume(moving) }) { Text(label) }
@@ -173,16 +176,16 @@ fun HomeScreen(
                     rows(moving)
                 }
                 if (stopped.isNotEmpty()) {
-                    item(key = "stopped") { SectionTitle("Not finished") }
+                    item(key = "stopped") { SectionTitle(str(R.string.not_finished)) }
                     rows(stopped)
                 }
                 if (here.isNotEmpty()) {
-                    item(key = "here") { SectionTitle("On this phone") }
+                    item(key = "here") { SectionTitle(str(R.string.on_this_phone)) }
                     rows(here)
                 }
                 if (coming.isEmpty() && here.isEmpty()) item(key = "none") {
                     Text(
-                        if (query.isEmpty()) "No ${filter.label.lowercase()} yet." else "None of your downloads matches \u201C$query\u201D.",
+                        if (query.isEmpty()) str(filter.none) else str(R.string.none_of_your_downloads_matches_x, query),
                         Modifier.padding(vertical = 32.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge,
                     )
                 }
@@ -199,20 +202,20 @@ private fun Header(lookingFor: String?, onLookFor: (String?) -> Unit, onSafeZone
 ) {
     if (lookingFor == null) {
         Text("Grab'it", Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.headlineLarge)
-        IconButton({ onLookFor("") }) { Icon(Icons.Rounded.Search, "Search my downloads") }
-        IconButton(onSafeZone) { Icon(Icons.Rounded.Lock, "Safe Zone") }
+        IconButton({ onLookFor("") }) { Icon(Icons.Rounded.Search, str(R.string.search_my_downloads)) }
+        IconButton(onSafeZone) { Icon(Icons.Rounded.Lock, str(R.string.safe_zone)) }
     } else {
         val focus = remember { FocusRequester() }
         LaunchedEffect(Unit) { focus.requestFocus() }
         TextField(
             lookingFor, onLookFor, Modifier.weight(1f).focusRequester(focus), singleLine = true,
-            placeholder = { Text("Search my downloads") },
+            placeholder = { Text(str(R.string.search_my_downloads)) },
             colors = TextFieldDefaults.colors(
                 focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
                 focusedIndicatorColor = MaterialTheme.colorScheme.primary, unfocusedIndicatorColor = MaterialTheme.colorScheme.outline,
             ),
         )
-        IconButton({ onLookFor(null) }) { Icon(Icons.Rounded.Close, "Close the search") }
+        IconButton({ onLookFor(null) }) { Icon(Icons.Rounded.Close, str(R.string.close_the_search)) }
     }
 }
 
@@ -222,7 +225,7 @@ private fun Filters(filter: HomeFilter, onFilter: (HomeFilter) -> Unit, sort: Ho
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         HomeFilter.entries.forEach {
             FilterChip(
-                it == filter, { onFilter(it) }, { Text(it.label, style = MaterialTheme.typography.labelLarge) }, shape = RoundedCornerShape(12.dp),
+                it == filter, { onFilter(it) }, { Text(str(it.label), style = MaterialTheme.typography.labelLarge) }, shape = RoundedCornerShape(12.dp),
                 border = null,
                 colors = FilterChipDefaults.filterChipColors(
                     containerColor = MaterialTheme.colorScheme.surface, labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -232,12 +235,12 @@ private fun Filters(filter: HomeFilter, onFilter: (HomeFilter) -> Unit, sort: Ho
         }
         Spacer(Modifier.weight(1f))
         Box {
-            IconButton({ sorting = true }) { Icon(Icons.AutoMirrored.Rounded.Sort, "Sort", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+            IconButton({ sorting = true }) { Icon(Icons.AutoMirrored.Rounded.Sort, str(R.string.sort), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
             DropdownMenu(sorting, { sorting = false }) {
                 HomeSort.entries.forEach {
                     DropdownMenuItem(
-                        { Text(it.label) }, { onSort(it); sorting = false },
-                        trailingIcon = { if (it == sort) Icon(Icons.Rounded.Check, "Current choice", tint = MaterialTheme.colorScheme.primary) },
+                        { Text(str(it.label)) }, { onSort(it); sorting = false },
+                        trailingIcon = { if (it == sort) Icon(Icons.Rounded.Check, str(R.string.current_choice), tint = MaterialTheme.colorScheme.primary) },
                     )
                 }
             }
@@ -269,18 +272,18 @@ private fun EngineBanner(onRetry: () -> Unit) = Row(
         .padding(start = 16.dp, end = 4.dp),
     verticalAlignment = Alignment.CenterVertically,
 ) {
-    Text("The download engine didn't start.", Modifier.weight(1f), color = MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.bodyMedium)
-    TextButton(onRetry) { Text("Restart it") }
+    Text(str(R.string.the_download_engine_didnt_start), Modifier.weight(1f), color = MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.bodyMedium)
+    TextButton(onRetry) { Text(str(R.string.restart_it)) }
 }
 
 /** Shown until the first download: the three ways to start one. */
 @Composable
 private fun Welcome(onBrowse: () -> Unit) = Column(Modifier.fillMaxSize().padding(24.dp, 32.dp, 24.dp, 24.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-    Text("Get your first video", style = MaterialTheme.typography.headlineSmall)
-    Way(Icons.Rounded.ContentPaste, "Copy a link in any app, then press Paste above.")
-    Way(Icons.Rounded.Share, "In YouTube, TikTok or Facebook, press Share and choose Grab'it.")
-    Way(Icons.Rounded.Explore, "Or open a site here, and pick the video on the page.")
-    OutlinedButton(onBrowse, Modifier.padding(start = 40.dp), shape = RoundedCornerShape(12.dp)) { Text("Open the browser") }
+    Text(str(R.string.get_your_first_video), style = MaterialTheme.typography.headlineSmall)
+    Way(Icons.Rounded.ContentPaste, str(R.string.copy_a_link_in_any_app))
+    Way(Icons.Rounded.Share, str(R.string.in_youtube_tiktok_or_facebook_press))
+    Way(Icons.Rounded.Explore, str(R.string.or_open_a_site_here_and))
+    OutlinedButton(onBrowse, Modifier.padding(start = 40.dp), shape = RoundedCornerShape(12.dp)) { Text(str(R.string.open_the_browser)) }
 }
 
 @Composable

@@ -1,5 +1,9 @@
 package com.raouf.grabit.ui.preview
 
+import com.raouf.grabit.ui.qualityName
+import com.raouf.grabit.plural
+import com.raouf.grabit.str
+import com.raouf.grabit.R
 import com.raouf.grabit.ui.formatBytes
 import com.raouf.grabit.ui.components.ChoiceChip
 import com.raouf.grabit.domain.model.siteNameOf
@@ -79,10 +83,10 @@ fun PreviewScreen(
             .background(MaterialTheme.colorScheme.background),
     ) {
         TopAppBar(
-            title = { Text("Download", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onBackground) },
+            title = { Text(str(R.string.download), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onBackground) },
             navigationIcon = {
                 IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back")
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, str(R.string.back))
                 }
             },
             actions = {
@@ -90,7 +94,7 @@ fun PreviewScreen(
                     IconButton(onClick = { viewModel.refresh() }) {
                         Icon(
                             Icons.Rounded.Refresh,
-                            contentDescription = "Refresh",
+                            contentDescription = str(R.string.refresh),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -112,7 +116,7 @@ fun PreviewScreen(
                         )
                         Spacer(Modifier.height(12.dp))
                         Text(
-                            "Looking at the page",
+                            str(R.string.looking_at_the_page),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -139,16 +143,16 @@ fun PreviewScreen(
                         )
                         Spacer(Modifier.height(16.dp))
                         TextButton(onClick = { viewModel.retry() }) {
-                            Text("Retry", color = MaterialTheme.colorScheme.primary)
+                            Text(str(R.string.retry), color = MaterialTheme.colorScheme.primary)
                         }
                         if (state.canOpenInBrowser) {
                             TextButton(onClick = { onOpenInBrowser(viewModel.url) }) {
-                                Text("Open in the browser", color = MaterialTheme.colorScheme.primary)
+                                Text(str(R.string.open_in_the_browser), color = MaterialTheme.colorScheme.primary)
                             }
                         }
                         if (state.canQueueForLater) {
                             TextButton(onClick = { viewModel.queueForLater() }) {
-                                Text("Download when I'm back online", color = MaterialTheme.colorScheme.primary)
+                                Text(str(R.string.download_when_im_back_online), color = MaterialTheme.colorScheme.primary)
                             }
                         }
                     }
@@ -171,7 +175,7 @@ fun PreviewScreen(
                         )
                         Spacer(Modifier.height(12.dp))
                         Text(
-                            "Added to your downloads",
+                            str(R.string.added_to_your_downloads),
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onBackground,
                         )
@@ -231,7 +235,7 @@ fun PreviewScreen(
                     info.listUrl?.let { list ->
                         TextButton({ onOpenList(list) }, contentPadding = PaddingValues(vertical = 8.dp)) {
                             Icon(Icons.AutoMirrored.Rounded.PlaylistPlay, null, Modifier.size(20.dp))
-                            Text("See the whole list", Modifier.padding(start = 8.dp))
+                            Text(str(R.string.see_the_whole_list), Modifier.padding(start = 8.dp))
                         }
                     }
                     Spacer(Modifier.height(if (info.listUrl == null) 24.dp else 12.dp))
@@ -242,7 +246,7 @@ fun PreviewScreen(
 
                     if (videoFormats.isNotEmpty()) {
                         Text(
-                            text = "Video",
+                            text = str(R.string.video),
                             style = MaterialTheme.typography.titleMedium,
                         )
                         Spacer(Modifier.height(8.dp))
@@ -263,7 +267,7 @@ fun PreviewScreen(
                     if (audioFormats.isNotEmpty()) {
                         Spacer(Modifier.height(16.dp))
                         Text(
-                            text = "Sound only",
+                            text = str(R.string.sound_only),
                             style = MaterialTheme.typography.titleMedium,
                         )
                         Spacer(Modifier.height(8.dp))
@@ -308,14 +312,14 @@ fun PreviewScreen(
                                 )
                                 Spacer(Modifier.padding(start = 8.dp))
                                 Text(
-                                    text = "Download subtitles",
+                                    text = str(R.string.download_subtitles),
                                     style = MaterialTheme.typography.labelLarge,
                                     color = if (state.subtitlesEnabled) MaterialTheme.colorScheme.primary
                                     else MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.weight(1f),
                                 )
                                 Text(
-                                    text = "${info.subtitleLanguages.size} languages",
+                                    text = plural(R.plurals.languages, info.subtitleLanguages.size),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -379,7 +383,7 @@ fun PreviewScreen(
                                 modifier = Modifier.size(20.dp),
                             )
                             Spacer(Modifier.padding(start = 4.dp))
-                            Text("Play", style = MaterialTheme.typography.titleSmall)
+                            Text(str(R.string.play), style = MaterialTheme.typography.titleSmall)
                         }
 
                         // Download
@@ -400,7 +404,7 @@ fun PreviewScreen(
                                 modifier = Modifier.size(20.dp),
                             )
                             Spacer(Modifier.padding(start = 4.dp))
-                            Text("Download", style = MaterialTheme.typography.titleSmall)
+                            Text(str(R.string.download), style = MaterialTheme.typography.titleSmall)
                         }
                     }
 
@@ -418,6 +422,6 @@ private fun FormatChip(
     onClick: () -> Unit,
 ) {
     val size = format.filesize?.takeIf { it > 0 }?.let { "  ${formatBytes(it)}" }.orEmpty()
-    ChoiceChip(format.quality + size, selected, onClick)
+    ChoiceChip(qualityName(format.quality) + size, selected, onClick)
 }
 

@@ -28,5 +28,5 @@ class OpenMediaActivity : Activity() {
             ?.use { if (it.moveToFirst()) it.getString(0) else null }
     } catch (_: RuntimeException) {
         null
-    }?.substringBeforeLast('.')?.ifBlank { null } ?: "Video"
+    }?.substringBeforeLast('.')?.ifBlank { null } ?: str(R.string.video)
 }

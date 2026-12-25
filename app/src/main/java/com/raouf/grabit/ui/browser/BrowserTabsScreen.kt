@@ -1,5 +1,8 @@
 package com.raouf.grabit.ui.browser
 
+import com.raouf.grabit.plural
+import com.raouf.grabit.str
+import com.raouf.grabit.R
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
@@ -59,7 +62,7 @@ import androidx.compose.ui.unit.dp
 @Composable
 internal fun TabsButton(count: Int, onClick: () -> Unit) {
     val ink = MaterialTheme.colorScheme.onSurface
-    IconButton(onClick, Modifier.semantics { contentDescription = if (count == 1) "1 tab open" else "$count tabs open" }) {
+    IconButton(onClick, Modifier.semantics { contentDescription = plural(R.plurals.tabs_open, count) }) {
         Box(Modifier.size(22.dp).border(2.dp, ink, RoundedCornerShape(6.dp)), contentAlignment = Alignment.Center) {
             Text(if (count > 99) "∞" else "$count", style = MaterialTheme.typography.labelSmall, color = ink, maxLines = 1)
         }
@@ -74,11 +77,11 @@ internal fun TabsOverview(
     BackHandler(onBack = onDismiss)
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding().navigationBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(4.dp, 8.dp, 8.dp, 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onDismiss) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = MaterialTheme.colorScheme.onBackground) }
+            IconButton(onDismiss) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, str(R.string.back), tint = MaterialTheme.colorScheme.onBackground) }
             Text(
-                "Tabs", Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onBackground,
+                str(R.string.tabs), Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onBackground,
             )
-            TextButton(onCloseAll) { Text("Close all") }
+            TextButton(onCloseAll) { Text(str(R.string.close_all)) }
         }
         LazyVerticalGrid(
             GridCells.Adaptive(150.dp), Modifier.weight(1f), rememberLazyGridState(tabs.indexOf(current).coerceAtLeast(0)),
@@ -89,7 +92,7 @@ internal fun TabsOverview(
         }
         Button(onNew, Modifier.fillMaxWidth().padding(16.dp, 8.dp).height(52.dp), shape = RoundedCornerShape(14.dp)) {
             Icon(Icons.Rounded.Add, null)
-            Text("New tab", Modifier.padding(start = 8.dp))
+            Text(str(R.string.new_tab), Modifier.padding(start = 8.dp))
         }
     }
 }
@@ -98,7 +101,7 @@ internal fun TabsOverview(
 private fun TabCard(tab: BrowserTab, here: Boolean, modifier: Modifier, onClick: () -> Unit, onClose: () -> Unit) {
     val shape = RoundedCornerShape(16.dp)
     val colors = MaterialTheme.colorScheme
-    val name = if (tab.home) "New tab" else tab.title.ifBlank { shownHost(tab.url) }
+    val name = if (tab.home) str(R.string.new_tab) else tab.title.ifBlank { shownHost(tab.url) }
     Column(modifier) {
         Box(
             Modifier.fillMaxWidth().aspectRatio(0.8f).clip(shape).background(colors.surface)
@@ -117,7 +120,7 @@ private fun TabCard(tab: BrowserTab, here: Boolean, modifier: Modifier, onClick:
                 style = MaterialTheme.typography.titleSmall, color = colors.onBackground,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
-            IconButton(onClose) { Icon(Icons.Rounded.Close, "Close $name", Modifier.size(20.dp), tint = colors.onSurfaceVariant) }
+            IconButton(onClose) { Icon(Icons.Rounded.Close, str(R.string.close_x, name), Modifier.size(20.dp), tint = colors.onSurfaceVariant) }
         }
     }
 }
@@ -134,10 +137,10 @@ internal fun LinkSheet(
                 address.substringAfter("://"), Modifier.padding(horizontal = 20.dp).padding(bottom = 8.dp), style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
-            LinkAction(Icons.Rounded.Tab, "Open in a new tab", onNewTab)
-            LinkAction(Icons.Rounded.Download, "Download the video", onDownload)
-            LinkAction(Icons.Rounded.ContentCopy, "Copy the link", onCopy)
-            LinkAction(Icons.Rounded.Share, "Share", onShare)
+            LinkAction(Icons.Rounded.Tab, str(R.string.open_in_a_new_tab), onNewTab)
+            LinkAction(Icons.Rounded.Download, str(R.string.download_the_video), onDownload)
+            LinkAction(Icons.Rounded.ContentCopy, str(R.string.copy_the_link), onCopy)
+            LinkAction(Icons.Rounded.Share, str(R.string.share), onShare)
         }
     }
 }

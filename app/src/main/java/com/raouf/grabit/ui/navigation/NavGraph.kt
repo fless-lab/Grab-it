@@ -1,5 +1,7 @@
 package com.raouf.grabit.ui.navigation
 
+import com.raouf.grabit.str
+import com.raouf.grabit.R
 import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -136,8 +138,8 @@ fun GrabitNavGraph(
                     if (activity != null && com.raouf.grabit.data.security.BiometricHelper.isAvailable(activity)) {
                         com.raouf.grabit.data.security.BiometricHelper.authenticate(
                             activity = activity,
-                            title = "Safe Zone",
-                            subtitle = "Verify to access hidden downloads",
+                            title = str(R.string.safe_zone),
+                            subtitle = str(R.string.verify_to_access_hidden_downloads),
                             onSuccess = { navController.navigate(Routes.SAFE_ZONE) },
                         )
                     } else {

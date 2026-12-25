@@ -1,5 +1,7 @@
 package com.raouf.grabit.ui.components
 
+import com.raouf.grabit.plural
+import com.raouf.grabit.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -49,7 +51,7 @@ fun PlaylistGroupCard(group: DownloadItem.PlaylistGroup, onClick: () -> Unit, mo
             Text(group.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(2.dp))
             Text(
-                if (done) "${group.totalCount} files" else "${group.completedCount} of ${group.totalCount} files here",
+                if (done) plural(R.plurals.files, group.totalCount) else plural(R.plurals.files_here, group.totalCount, group.completedCount),
                 style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }

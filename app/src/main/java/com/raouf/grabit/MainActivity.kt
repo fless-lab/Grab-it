@@ -324,8 +324,8 @@ class MainActivity : FragmentActivity() {
 
     private fun askToUnlock() = BiometricHelper.authenticate(
         activity = this,
-        title = "Unlock Grab'it",
-        subtitle = "Verify to access your downloads",
+        title = str(R.string.unlock_grabit),
+        subtitle = str(R.string.verify_to_access_your_downloads),
         onSuccess = appLock::unlock,
     )
 
@@ -376,7 +376,7 @@ class MainActivity : FragmentActivity() {
                     lifecycleScope.launch {
                         if (prefs.quickMode.first() && !isPlaylistUrl(deepUrl)) {
                             repository.enqueueLink(deepUrl)
-                            Toast.makeText(this@MainActivity, "Added to your downloads", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(this@MainActivity, str(R.string.added_to_your_downloads), Toast.LENGTH_SHORT).show()
                         } else {
                             sharedUrl = deepUrl
                         }

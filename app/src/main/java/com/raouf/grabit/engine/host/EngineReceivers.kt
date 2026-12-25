@@ -18,12 +18,17 @@ class EngineActionReceiver : BroadcastReceiver() {
     @Inject lateinit var engine: DownloadEngine
     @Inject lateinit var scheduler: DownloadScheduler
     @Inject lateinit var notifications: EngineNotifications
+    @Inject lateinit var hoursAlarm: HoursAlarm
 
     override fun onReceive(context: Context, intent: Intent) {
         val id = intent.getLongExtra(EXTRA_ID, -1)
         val action = intent.action
         async {
             when (action) {
+                HOURS -> {
+                    hoursAlarm.rings.tryEmit(Unit)
+                    scheduler.kick()
+                }
                 PAUSE -> engine.pause(id)
                 CANCEL -> engine.cancel(id)
                 RETRY -> {
@@ -36,6 +41,7 @@ class EngineActionReceiver : BroadcastReceiver() {
     }
 
     companion object {
+        const val HOURS = "com.raouf.grabit.engine.HOURS"
         const val PAUSE = "com.raouf.grabit.engine.PAUSE"
         const val CANCEL = "com.raouf.grabit.engine.CANCEL"
         const val RETRY = "com.raouf.grabit.engine.RETRY"

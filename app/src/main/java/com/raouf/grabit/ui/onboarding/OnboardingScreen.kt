@@ -1,5 +1,7 @@
 package com.raouf.grabit.ui.onboarding
 
+import com.raouf.grabit.str
+import com.raouf.grabit.R
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -71,7 +73,7 @@ fun OnboardingScreen(
             Text("Grab'it", style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.onBackground)
             Spacer(Modifier.height(12.dp))
             Text(
-                "Share a video from any app to Grab'it, or paste its link. It downloads, waits for the network when it must, and plays right here.",
+                str(R.string.share_a_video_from_any_app),
                 style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -80,18 +82,18 @@ fun OnboardingScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
-                Text("Notifications", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
-                Text("Follow your downloads and control the player", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(str(R.string.notifications), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                Text(str(R.string.follow_your_downloads_and_control_the), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Spacer(Modifier.width(12.dp))
-            if (notifGranted) Icon(Icons.Rounded.CheckCircle, "Allowed", tint = MaterialTheme.colorScheme.primary)
+            if (notifGranted) Icon(Icons.Rounded.CheckCircle, str(R.string.allowed), tint = MaterialTheme.colorScheme.primary)
             else FilledTonalButton({
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-            }) { Text("Allow") }
+            }) { Text(str(R.string.allow)) }
         }
         Spacer(Modifier.height(16.dp))
         Button(onSkip, Modifier.fillMaxWidth().height(56.dp), shape = RoundedCornerShape(16.dp)) {
-            Text("Get started", style = MaterialTheme.typography.titleMedium)
+            Text(str(R.string.get_started), style = MaterialTheme.typography.titleMedium)
         }
     }
 }

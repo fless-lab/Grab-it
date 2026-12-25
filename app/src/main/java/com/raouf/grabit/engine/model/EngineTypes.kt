@@ -4,7 +4,16 @@ import com.raouf.grabit.data.db.DownloadEntity
 import com.raouf.grabit.domain.model.VideoSource
 import kotlinx.coroutines.flow.Flow
 
-enum class WaitReason { NETWORK, WIFI, STORAGE }
+enum class WaitReason { NETWORK, WIFI, STORAGE, CHARGING, HOURS }
+
+/** When downloads may run, in minutes of the day; past midnight when [from] comes after [until]. */
+data class DownloadHours(val from: Int, val until: Int) {
+    operator fun contains(minute: Int): Boolean = when {
+        from == until -> true
+        from < until -> minute in from until until
+        else -> minute >= from || minute < until
+    }
+}
 
 enum class ErrorKind {
     NETWORK, EXPIRED, BOT_CHECK, LOGIN_REQUIRED, GEO, UNSUPPORTED,
@@ -52,10 +61,11 @@ fun interface FreeSpace { fun bytes(): Long }
 
 fun interface JsRuntimeProvider { fun arg(): String? }
 
-interface ConnectivityChecker {
+interface PhoneState {
     fun isOnline(): Boolean
     fun isUnmetered(): Boolean
-    /** Emits when the network appears, disappears or switches between metered and unmetered. */
+    fun isPluggedIn(): Boolean
+    /** Emits when one of these changes. */
     val changes: Flow<Unit>
 }
 
@@ -65,6 +75,11 @@ fun interface DownloadOutcomes { suspend fun onFinished(item: DownloadEntity) }
 interface EngineSettings {
     suspend fun maxConcurrent(): Int
     suspend fun wifiOnly(): Boolean
+    suspend fun chargingOnly(): Boolean
+    /** Null: at any time. */
+    suspend fun hours(): DownloadHours?
+    /** Bytes per second for each download, 0 for no limit. */
+    suspend fun speedLimit(): Long
     suspend fun maxQuality(): Boolean
     suspend fun updateChannel(): String
     suspend fun lastEngineUpdate(): Long

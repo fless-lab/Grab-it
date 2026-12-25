@@ -7,6 +7,14 @@ object Formats {
     /** Stereo first: some players and sharing apps mishandle surround sound. */
     const val COMPAT_SORT = "vcodec:h264,res,channels:2,acodec:m4a"
     const val AUDIO = "ba/b"
+    /** Names kept with a download; [com.raouf.grabit.ui.qualityName] shows them. */
+    const val BEST = "Best"
+    const val MP3 = "Audio MP3"
+    private const val LIMIT = "res:"
+
+    /** The sharpest picture whose short side has at most [lines], or the nearest above when there is none. */
+    fun upTo(lines: Int) = "$LIMIT$lines"
+    fun isLimit(formatId: String) = formatId.startsWith(LIMIT)
 }
 
 const val FINAL_PATH_PREFIX = "GRABIT_FILE|"
@@ -27,6 +35,8 @@ data class ArgsInput(
     val referer: String? = null,
     /** What the analysis chose, tried before [formatId]. */
     val chosen: String? = null,
+    /** Bytes per second, 0 for no limit. */
+    val speedLimit: Long = 0,
 )
 
 object YtDlpArgs {
@@ -36,7 +46,8 @@ object YtDlpArgs {
         addAll(listOf("-o", "${input.workDir.path}/${input.id}.%(format_id).80B.%(ext)s"))
         addAll(listOf("--no-playlist", "--playlist-items", "1", "--continue", "--no-mtime", "--newline"))
         addAll(listOf("--socket-timeout", "20", "--retries", "10", "--fragment-retries", "10"))
-        addAll(listOf("--concurrent-fragments", "4"))
+        // The limit counts for each connection, so there is only one then
+        addAll(if (input.speedLimit > 0) listOf("--limit-rate", "${input.speedLimit}") else listOf("--concurrent-fragments", "4"))
         addAll(listOf("--progress-template", PROGRESS_TEMPLATE))
         // --print implies --quiet, which would hide progress and post-processing lines.
         addAll(listOf("--print", "after_move:$FINAL_PATH_PREFIX%(filepath)s", "--no-quiet", "--progress"))
@@ -77,9 +88,12 @@ object YtDlpArgs {
             ?: listOf("--", if (cookiesPath == null) SiteLinks.withoutAccount(url) else url)
 
     private fun format(formatId: String, isAudioOnly: Boolean, compatSort: Boolean, chosen: String? = null): List<String> {
-        val wanted = if (chosen != null) "$chosen/$formatId" else formatId
+        val limited = Formats.isLimit(formatId)
+        val asked = if (limited) Formats.COMPAT_DEFAULT else formatId
+        val wanted = if (chosen != null) "$chosen/$asked" else asked
         return when {
             isAudioOnly -> listOf("-f", Formats.AUDIO)
+            limited -> listOf("-f", wanted, "-S", if (compatSort) "$formatId,${Formats.COMPAT_SORT}" else formatId)
             compatSort && formatId.startsWith("bv") -> listOf("-f", wanted, "-S", Formats.COMPAT_SORT)
             else -> listOf("-f", wanted)
         }

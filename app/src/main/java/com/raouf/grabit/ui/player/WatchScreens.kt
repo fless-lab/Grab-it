@@ -1,5 +1,7 @@
 package com.raouf.grabit.ui.player
 
+import com.raouf.grabit.str
+import com.raouf.grabit.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -34,16 +36,16 @@ internal fun Starting(watch: WatchView?, onRetry: () -> Unit, onBack: () -> Unit
     else CircularProgressIndicator(Modifier.size(32.dp), color = MaterialTheme.colorScheme.primary, strokeWidth = 3.dp)
     Text(
         when {
-            watch == null -> "Asking the site for the video"
-            stuck -> "The download is stopped and the site can't be reached."
-            watch.siteFailed -> "The video starts by itself as soon as enough has arrived. ${watch.percent}% is here."
-            else -> "Getting the beginning of the video"
+            watch == null -> str(R.string.asking_the_site_for_the_video)
+            stuck -> str(R.string.the_download_is_stopped_and_the)
+            watch.siteFailed -> str(R.string.the_video_starts_by_itself_as, watch.percent)
+            else -> str(R.string.getting_the_beginning_of_the_video)
         },
         color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center,
     )
     if (stuck) Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Button(onRetry) { Text("Try again") }
-        TextButton(onBack) { Text("Go back") }
+        Button(onRetry) { Text(str(R.string.try_again)) }
+        TextButton(onBack) { Text(str(R.string.go_back)) }
     }
 }
 
@@ -54,14 +56,14 @@ internal fun WatchLine(watch: WatchView, onResume: () -> Unit, modifier: Modifie
 ) {
     Text(
         when {
-            watch.from == PlayingFrom.SITE -> "Playing from the site, ${watch.percent}% downloaded"
-            watch.stopped -> "Download stopped at ${watch.percent}%"
-            else -> "Downloading, ${watch.percent}%"
+            watch.from == PlayingFrom.SITE -> str(R.string.playing_from_the_site_x_downloaded, watch.percent)
+            watch.stopped -> str(R.string.download_stopped_at_x, watch.percent)
+            else -> str(R.string.downloading_x, watch.percent)
         },
         color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.labelLarge,
     )
-    if (watch.stopped) TextButton(onResume) { Text("Resume") }
+    if (watch.stopped) TextButton(onResume) { Text(str(R.string.resume)) }
 }
 
 internal fun caughtUp(watch: WatchView?): String =
-    if (watch?.stopped == true) "The download is stopped" else "Waiting for the download"
+    if (watch?.stopped == true) str(R.string.the_download_is_stopped) else str(R.string.waiting_for_the_download)

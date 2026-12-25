@@ -1,5 +1,7 @@
 package com.raouf.grabit.ui.update
 
+import com.raouf.grabit.str
+import com.raouf.grabit.R
 import android.app.DownloadManager
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -67,7 +69,7 @@ fun UpdateBanner(
             Spacer(Modifier.width(12.dp))
             if (downloading) {
                 Text(
-                    "Downloading v$versionName...",
+                    str(R.string.downloading_vx, versionName),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f),
@@ -80,14 +82,14 @@ fun UpdateBanner(
                 )
             } else if (ready) {
                 Text(
-                    "v$versionName ready. Tap to install.",
+                    str(R.string.vx_ready_tap_to_install, versionName),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f),
                 )
             } else {
                 Text(
-                    "v$versionName available. Tap to update.",
+                    str(R.string.vx_available_tap_to_update, versionName),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f),
@@ -105,7 +107,7 @@ fun startApkDownload(context: Context, apkUrl: String, versionName: String): Lon
 
     val request = DownloadManager.Request(Uri.parse(apkUrl))
         .setTitle("Grab'it v$versionName")
-        .setDescription("Downloading update...")
+        .setDescription(str(R.string.downloading_update))
         .setDestinationInExternalFilesDir(
             context,
             Environment.DIRECTORY_DOWNLOADS,

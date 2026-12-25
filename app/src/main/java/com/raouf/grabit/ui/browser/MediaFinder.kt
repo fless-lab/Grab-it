@@ -1,16 +1,21 @@
 package com.raouf.grabit.ui.browser
 
+import com.raouf.grabit.ui.browser.FoundMedia.Kind
 import java.net.URI
 
-data class FoundMedia(val url: String, val label: String)
+/** [type] is the kind of file, like "MP4", when the address tells. */
+data class FoundMedia(val url: String, val kind: Kind, val type: String = "") {
+    enum class Kind { STREAM, VIDEO, AUDIO }
+}
 
 /** Recognises the video and audio files that a page loads. */
 object MediaFinder {
 
     private val types = mapOf(
-        "m3u8" to "Stream", "mpd" to "Stream", "mp4" to "MP4 video", "webm" to "WebM video", "mov" to "MOV video",
-        "m4v" to "MP4 video", "mkv" to "MKV video", "mp3" to "MP3 audio", "m4a" to "M4A audio", "ogg" to "OGG audio",
-        "opus" to "Opus audio", "flac" to "FLAC audio", "wav" to "WAV audio",
+        "m3u8" to (Kind.STREAM to ""), "mpd" to (Kind.STREAM to ""), "mp4" to (Kind.VIDEO to "MP4"), "webm" to (Kind.VIDEO to "WebM"),
+        "mov" to (Kind.VIDEO to "MOV"), "m4v" to (Kind.VIDEO to "MP4"), "mkv" to (Kind.VIDEO to "MKV"), "mp3" to (Kind.AUDIO to "MP3"),
+        "m4a" to (Kind.AUDIO to "M4A"), "ogg" to (Kind.AUDIO to "OGG"), "opus" to (Kind.AUDIO to "Opus"), "flac" to (Kind.AUDIO to "FLAC"),
+        "wav" to (Kind.AUDIO to "WAV"),
     )
 
     /** These serve pieces of a video, which make no usable file. The page's own link does the job there. */
@@ -18,12 +23,12 @@ object MediaFinder {
 
     fun fromRequest(url: String): FoundMedia? {
         val path = parts(url)?.second ?: return null
-        val label = types[path.substringAfterLast('/').substringAfterLast('.', "").lowercase()] ?: return null
-        return FoundMedia(url, label)
+        val (kind, type) = types[path.substringAfterLast('/').substringAfterLast('.', "").lowercase()] ?: return null
+        return FoundMedia(url, kind, type)
     }
 
     /** An address taken from a player on the page: known to be media even without an extension. */
-    fun fromPlayer(url: String): FoundMedia? = parts(url)?.let { fromRequest(url) ?: FoundMedia(url, "Video") }
+    fun fromPlayer(url: String): FoundMedia? = parts(url)?.let { fromRequest(url) ?: FoundMedia(url, Kind.VIDEO) }
 
     private fun parts(url: String): Pair<String, String>? {
         if (!url.startsWith("http://") && !url.startsWith("https://")) return null

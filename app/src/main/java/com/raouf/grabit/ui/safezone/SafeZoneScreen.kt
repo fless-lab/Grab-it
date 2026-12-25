@@ -1,5 +1,7 @@
 package com.raouf.grabit.ui.safezone
 
+import com.raouf.grabit.str
+import com.raouf.grabit.R
 import com.raouf.grabit.ui.player.PlayerActivity
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.background
@@ -50,12 +52,12 @@ fun SafeZoneScreen(
     ) {
         TopAppBar(
             title = {
-                Text("Safe Zone", style = MaterialTheme.typography.titleLarge,
+                Text(str(R.string.safe_zone), style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onBackground)
             },
             navigationIcon = {
                 IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back")
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, str(R.string.back))
                 }
             },
             colors = TopAppBarDefaults.topAppBarColors(
@@ -73,13 +75,13 @@ fun SafeZoneScreen(
                     )
                     Spacer(Modifier.height(16.dp))
                     Text(
-                        "No hidden downloads",
+                        str(R.string.no_hidden_downloads),
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        "Open a finished download's menu to move it here",
+                        str(R.string.open_a_finished_downloads_menu_to),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
                     )

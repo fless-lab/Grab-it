@@ -1,5 +1,8 @@
 package com.raouf.grabit.ui.home
 
+import androidx.annotation.StringRes
+import com.raouf.grabit.str
+import com.raouf.grabit.R
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.raouf.grabit.data.DownloadRepository
@@ -17,9 +20,11 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-enum class HomeFilter(val label: String) { ALL("All"), VIDEOS("Videos"), MUSIC("Music") }
+enum class HomeFilter(@StringRes val label: Int, @StringRes val none: Int) {
+    ALL(R.string.all, R.string.nothing_yet), VIDEOS(R.string.videos, R.string.no_videos_yet), MUSIC(R.string.music, R.string.no_music_yet)
+}
 
-enum class HomeSort(val label: String) { NEWEST("Newest first"), NAME("By name"), SIZE("Largest first") }
+enum class HomeSort(@StringRes val label: Int) { NEWEST(R.string.newest_first), NAME(R.string.by_name), SIZE(R.string.largest_first) }
 
 /** What is still on its way, and what is on the phone. */
 data class Library(val coming: List<DownloadItem>, val here: List<DownloadItem>) {
@@ -88,7 +93,7 @@ class HomeViewModel @Inject constructor(
         val playlists = playlistMap.map { (id, dls) ->
             DownloadItem.PlaylistGroup(
                 playlistId = id,
-                title = dls.firstOrNull()?.playlistTitle ?: "Playlist",
+                title = dls.firstOrNull()?.playlistTitle ?: str(R.string.playlist),
                 thumbnail = dls.firstOrNull()?.thumbnail,
                 downloads = dls,
             )

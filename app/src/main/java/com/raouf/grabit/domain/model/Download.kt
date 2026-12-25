@@ -1,5 +1,8 @@
 package com.raouf.grabit.domain.model
 
+import com.raouf.grabit.str
+import com.raouf.grabit.R
+
 data class Download(
     val id: Long = 0,
     val url: String,
@@ -42,4 +45,4 @@ data class Download(
 /** "https://www.arte.tv/fr/x" is "arte.tv". */
 fun siteNameOf(url: String): String =
     url.substringAfter("://", "").substringBefore('/').substringBefore('?').substringAfterLast('@').substringBefore(':')
-        .removePrefix("www.").removePrefix("m.").ifBlank { "Other site" }
+        .removePrefix("www.").removePrefix("m.").ifBlank { str(R.string.other_site) }

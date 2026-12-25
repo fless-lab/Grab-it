@@ -1,5 +1,8 @@
 package com.raouf.grabit.ui.player
 
+import com.raouf.grabit.percentOf
+import com.raouf.grabit.str
+import com.raouf.grabit.R
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.geometry.Offset
@@ -64,36 +67,36 @@ internal fun SoundAndPlaybackSheet(state: PlayerExtrasState, onDismiss: () -> Un
         ) {
             val boost = state.boost
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                Title("Volume boost")
-                Text("${(boost.level * 100).roundToInt()} %", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                Title(str(R.string.volume_boost))
+                Text(percentOf(boost.level), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
             }
             Slider(
                 boost.level, { boost.set((it * 20).roundToInt() / 20f) },
                 Modifier.padding(horizontal = 20.dp), // Away from the edge, where Android listens for "back"
                 enabled = boost.available, valueRange = 1f..MAX_BOOST,
             )
-            Note(if (boost.available) "Very loud sound can distort and tire your ears." else "This phone doesn't allow boosting the sound.")
+            Note(if (boost.available) str(R.string.very_loud_sound_can_distort_and) else str(R.string.this_phone_doesnt_allow_boosting_the))
             if (state.equalizer.bands.isNotEmpty()) EqualizerPart(state.equalizer)
-            Toggle("Keep playing in the background", state.background, state.onBackground)
-            Title("Stop playing after")
+            Toggle(str(R.string.keep_playing_in_the_background), state.background, state.onBackground)
+            Title(str(R.string.stop_playing_after))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SLEEP_MINUTES.forEach { minutes ->
-                    Chip(if (minutes == 0) "Never" else "$minutes min", state.sleepMinutes == minutes) { state.onSleep(minutes) }
+                    Chip(if (minutes == 0) str(R.string.never) else str(R.string.x_min, minutes), state.sleepMinutes == minutes) { state.onSleep(minutes) }
                 }
             }
-            Title("Repeat")
+            Title(str(R.string.repeat))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                val modes = listOf(Player.REPEAT_MODE_OFF to "Off", Player.REPEAT_MODE_ONE to "This one", Player.REPEAT_MODE_ALL to "The whole list")
+                val modes = listOf(Player.REPEAT_MODE_OFF to str(R.string.off), Player.REPEAT_MODE_ONE to str(R.string.this_one), Player.REPEAT_MODE_ALL to str(R.string.the_whole_list))
                 modes.filter { it.first != Player.REPEAT_MODE_ALL || state.queue.size > 1 }
                     .forEach { (mode, label) -> Chip(label, state.repeat == mode) { state.onRepeat(mode) } }
             }
-            Title("Repeat a passage")
+            Title(str(R.string.repeat_a_passage))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val from = state.loopStart
                 val to = state.loopEnd
-                Chip(if (from == null) "Start here" else "From ${formatClock(from)}", from != null, state.onLoopStart)
-                Chip(if (to == null) "End here" else "To ${formatClock(to)}", to != null, state.onLoopEnd)
-                if (from != null || to != null) Chip("Clear", false, state.onLoopClear)
+                Chip(if (from == null) str(R.string.start_here) else str(R.string.from_x, formatClock(from)), from != null, state.onLoopStart)
+                Chip(if (to == null) str(R.string.end_here) else str(R.string.to_x, formatClock(to)), to != null, state.onLoopEnd)
+                if (from != null || to != null) Chip(str(R.string.clear), false, state.onLoopClear)
             }
         }
     }
@@ -115,9 +118,9 @@ private fun GainTrack(gain: Float) {
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 private fun EqualizerPart(equalizer: SoundEqualizer) {
-    Title("Equalizer")
+    Title(str(R.string.equalizer))
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        EqPreset.entries.forEach { Chip(it.label, equalizer.preset == it) { equalizer.use(it) } }
+        EqPreset.entries.forEach { Chip(str(it.label), equalizer.preset == it) { equalizer.use(it) } }
     }
     equalizer.bands.forEachIndexed { index, band ->
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -141,13 +144,13 @@ private fun EqualizerPart(equalizer: SoundEqualizer) {
 internal fun SubtitlesSheet(state: PlayerExtrasState, onDismiss: () -> Unit) {
     ModalBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 32.dp), Arrangement.spacedBy(6.dp)) {
-            Title("Subtitles")
-            Note(state.subtitleFile ?: "You can add a file from your phone: SRT, VTT, ASS or SSA.")
-            Button({ onDismiss(); state.onPickSubtitles() }) { Text(if (state.subtitleFile == null) "Open a file" else "Open another file") }
-            Step("Size", "${(state.subtitleSize * 100).roundToInt()} %", { state.onSubtitleSize(state.subtitleSize - 0.1f) }) { state.onSubtitleSize(state.subtitleSize + 0.1f) }
+            Title(str(R.string.subtitles))
+            Note(state.subtitleFile ?: str(R.string.you_can_add_a_file_from))
+            Button({ onDismiss(); state.onPickSubtitles() }) { Text(if (state.subtitleFile == null) str(R.string.open_a_file) else str(R.string.open_another_file)) }
+            Step(str(R.string.size), percentOf(state.subtitleSize), { state.onSubtitleSize(state.subtitleSize - 0.1f) }) { state.onSubtitleSize(state.subtitleSize + 0.1f) }
             if (state.subtitleFile != null) {
-                Step("Timing", if (state.subtitleDelay == 0L) "0 s" else "%+.1f s".format(state.subtitleDelay / 1000f), { state.onSubtitleDelay(state.subtitleDelay - 500) }) { state.onSubtitleDelay(state.subtitleDelay + 500) }
-                Note("Press + if the words come too early.")
+                Step(str(R.string.timing), if (state.subtitleDelay == 0L) "0 s" else "%+.1f s".format(state.subtitleDelay / 1000f), { state.onSubtitleDelay(state.subtitleDelay - 500) }) { state.onSubtitleDelay(state.subtitleDelay + 500) }
+                Note(str(R.string.press_if_the_words_come_too))
             }
         }
     }
@@ -166,9 +169,9 @@ private fun Step(label: String, value: String, onLess: () -> Unit, onMore: () ->
 internal fun QueueSheet(state: PlayerExtrasState, onDismiss: () -> Unit) {
     ModalBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.padding(horizontal = 24.dp)) {
-            Title("Up next")
-            Toggle("Play the next one automatically", state.autoNext, state.onAutoNext)
-            Toggle("Shuffle", state.shuffle, state.onShuffle)
+            Title(str(R.string.up_next))
+            Toggle(str(R.string.play_the_next_one_automatically), state.autoNext, state.onAutoNext)
+            Toggle(str(R.string.shuffle), state.shuffle, state.onShuffle)
         }
         LazyColumn(state = rememberLazyListState(maxOf(0, state.index - 1)), modifier = Modifier.padding(top = 8.dp)) {
             itemsIndexed(state.queue) { index, item ->

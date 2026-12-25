@@ -1,5 +1,7 @@
 package com.raouf.grabit.ui.components
 
+import com.raouf.grabit.str
+import com.raouf.grabit.R
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -48,19 +50,19 @@ fun DeleteDialog(
                             .toggleable(deleteFiles, role = Role.Checkbox) { deleteFiles = it },
                     ) {
                         Checkbox(checked = deleteFiles, onCheckedChange = null)
-                        Text("  Also delete from this phone", color = MaterialTheme.colorScheme.onSurface)
+                        Text(str(R.string.also_delete_from_this_phone), color = MaterialTheme.colorScheme.onSurface)
                     }
                 } else {
-                    Text("What was already downloaded will be lost.")
+                    Text(str(R.string.what_was_already_downloaded_will_be))
                 }
             }
         },
         confirmButton = {
             TextButton(onClick = { onConfirm(deleteFiles) }) {
-                Text("Delete", color = MaterialTheme.colorScheme.error)
+                Text(str(R.string.delete), color = MaterialTheme.colorScheme.error)
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Keep") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(str(R.string.keep)) } },
         containerColor = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(16.dp),
     )

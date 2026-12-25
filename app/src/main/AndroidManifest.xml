@@ -20,6 +20,7 @@
 
     <application
         android:name=".GrabitApp"
+        android:localeConfig="@xml/languages"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@mipmap/ic_launcher"

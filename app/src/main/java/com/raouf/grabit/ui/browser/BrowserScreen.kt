@@ -1,5 +1,7 @@
 package com.raouf.grabit.ui.browser
 
+import com.raouf.grabit.str
+import com.raouf.grabit.R
 import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -182,7 +184,7 @@ fun BrowserScreen(
             onDownload = { link = null; onDownloadUrl(address) },
             onCopy = {
                 link = null
-                context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Link", address))
+                context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText(str(R.string.link), address))
             },
             onShare = { link = null; share(address) },
         )

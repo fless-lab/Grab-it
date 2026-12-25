@@ -1,5 +1,6 @@
 package com.raouf.grabit.data.prefs
 
+import com.raouf.grabit.engine.model.DownloadHours
 import com.raouf.grabit.ui.theme.ThemeMode
 import android.content.Context
 import androidx.datastore.core.DataStore
@@ -38,6 +39,11 @@ class UserPreferences @Inject constructor(
         val AUTO_UPDATE = booleanPreferencesKey("auto_update")
         val WIFI_ONLY = booleanPreferencesKey("wifi_only")
         val MAX_CONCURRENT = intPreferencesKey("max_concurrent")
+        val CHARGING_ONLY = booleanPreferencesKey("charging_only")
+        val HOURS_ON = booleanPreferencesKey("hours_on")
+        val HOURS_FROM = intPreferencesKey("hours_from")
+        val HOURS_UNTIL = intPreferencesKey("hours_until")
+        val SPEED_LIMIT = longPreferencesKey("speed_limit")
         val MAX_QUALITY = booleanPreferencesKey("max_quality")
         val YTDLP_CHANNEL = stringPreferencesKey("ytdlp_channel")
         val LAST_ENGINE_UPDATE = longPreferencesKey("last_engine_update")
@@ -61,6 +67,29 @@ class UserPreferences @Inject constructor(
     val skippedVersionTag: Flow<String> = context.dataStore.data.map { it[Keys.SKIPPED_VERSION_TAG] ?: "" }
     val autoUpdate: Flow<Boolean> = context.dataStore.data.map { it[Keys.AUTO_UPDATE] ?: true }
     val wifiOnly: Flow<Boolean> = context.dataStore.data.map { it[Keys.WIFI_ONLY] ?: false }
+
+    val chargingOnly: Flow<Boolean> = context.dataStore.data.map { it[Keys.CHARGING_ONLY] ?: false }
+    val hoursOn: Flow<Boolean> = context.dataStore.data.map { it[Keys.HOURS_ON] ?: false }
+    /** Kept while [hoursOn] is off. */
+    val hours: Flow<DownloadHours> = context.dataStore.data.map { DownloadHours(it[Keys.HOURS_FROM] ?: (23 * 60), it[Keys.HOURS_UNTIL] ?: (7 * 60)) }
+    /** Bytes per second, 0 for no limit. */
+    val speedLimit: Flow<Long> = context.dataStore.data.map { it[Keys.SPEED_LIMIT] ?: 0L }
+
+    suspend fun setChargingOnly(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.CHARGING_ONLY] = enabled }
+    }
+
+    suspend fun setHoursOn(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.HOURS_ON] = enabled }
+    }
+
+    suspend fun setHours(hours: DownloadHours) {
+        context.dataStore.edit { it[Keys.HOURS_FROM] = hours.from; it[Keys.HOURS_UNTIL] = hours.until }
+    }
+
+    suspend fun setSpeedLimit(bytesPerSecond: Long) {
+        context.dataStore.edit { it[Keys.SPEED_LIMIT] = bytesPerSecond }
+    }
 
     val maxConcurrent: Flow<Int> = context.dataStore.data.map { (it[Keys.MAX_CONCURRENT] ?: 3).coerceIn(1, 5) }
     val maxQuality: Flow<Boolean> = context.dataStore.data.map { it[Keys.MAX_QUALITY] ?: false }

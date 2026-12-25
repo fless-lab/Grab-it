@@ -1,5 +1,12 @@
 package com.raouf.grabit.ui
 
+import com.raouf.grabit.Words
+import androidx.test.core.app.ApplicationProvider
+import org.junit.Before
+import org.robolectric.annotation.Config
+import org.robolectric.RobolectricTestRunner
+import org.junit.runner.RunWith
+import android.app.Application
 import com.raouf.grabit.domain.model.PlaylistEntry
 import com.raouf.grabit.domain.model.PlaylistInfo
 import com.raouf.grabit.domain.model.isPlaylistUrl
@@ -13,7 +20,12 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], application = Application::class)
 class PlaylistChoiceTest {
+
+    @Before
+    fun language() = Words.start(ApplicationProvider.getApplicationContext())
 
     private val list = PlaylistInfo("L", null, List(4) { PlaylistEntry("https://e.com/$it", "$it", null, null) })
     private val state = PlaylistState(false, list, selected = setOf(1, 2, 3), videosHere = setOf(0), soundsHere = setOf(1, 2))
@@ -28,8 +40,8 @@ class PlaylistChoiceTest {
         assertEquals(setOf(2), state.copy(selected = setOf(2)).withFormat(ListFormat.SOUND).selected)
     }
 
-    @Test fun formatsKeepAWayOut() {
-        assertEquals("bv*[height<=?720]+ba/b[height<=?720]/bv*+ba/b", ListFormat.HD.formatId)
+    @Test fun eachChoiceHasItsFormat() {
+        assertEquals("res:720", ListFormat.HD.formatId)
         assertEquals("bv*+ba/b", ListFormat.BEST.formatId)
         assertEquals("ba/b", ListFormat.SOUND.formatId)
     }

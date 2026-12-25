@@ -2,7 +2,7 @@ package com.raouf.grabit.di
 
 import android.content.Context
 import android.provider.Settings
-import com.raouf.grabit.engine.AndroidConnectivityChecker
+import com.raouf.grabit.engine.AndroidPhoneState
 import com.raouf.grabit.engine.AndroidFileAccess
 import com.raouf.grabit.engine.DownloadBackend
 import com.raouf.grabit.engine.DownloadEngine
@@ -22,7 +22,7 @@ import com.raouf.grabit.engine.SiteSessions
 import com.raouf.grabit.engine.YtDlpRunner
 import com.raouf.grabit.engine.host.EngineNotifications
 import com.raouf.grabit.engine.model.Clock
-import com.raouf.grabit.engine.model.ConnectivityChecker
+import com.raouf.grabit.engine.model.PhoneState
 import com.raouf.grabit.engine.model.DownloadOutcomes
 import com.raouf.grabit.engine.model.EngineSettings
 import com.raouf.grabit.engine.model.FreeSpace
@@ -44,7 +44,7 @@ interface EngineModule {
     @Binds fun finalizer(impl: Finalizer): FileFinalizer
     @Binds fun fileAccess(impl: AndroidFileAccess): FileAccess
     @Binds fun saveOptions(impl: PrefsSaveOptions): SaveOptionsProvider
-    @Binds fun connectivity(impl: AndroidConnectivityChecker): ConnectivityChecker
+    @Binds fun connectivity(impl: AndroidPhoneState): PhoneState
     @Binds fun settings(impl: PrefsEngineSettings): EngineSettings
     @Binds fun outcomes(impl: EngineNotifications): DownloadOutcomes
 

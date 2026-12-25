@@ -1,5 +1,8 @@
 package com.raouf.grabit.ui.components
 
+import com.raouf.grabit.ui.qualityName
+import com.raouf.grabit.str
+import com.raouf.grabit.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Column
@@ -59,25 +62,25 @@ fun DownloadDetailsSheet(download: Download, loadLog: suspend (Long) -> String, 
                 )
             }
             Spacer(Modifier.height(16.dp))
-            Detail("Site", download.siteName)
-            Detail("Quality", download.quality.ifBlank { "Best" })
-            (download.fileSize ?: download.totalBytes)?.let { Detail("Size", formatBytes(it)) }
-            Detail("Link", download.url)
+            Detail(str(R.string.site), download.siteName)
+            Detail(str(R.string.quality), qualityName(download.quality))
+            (download.fileSize ?: download.totalBytes)?.let { Detail(str(R.string.size), formatBytes(it)) }
+            Detail(str(R.string.link), download.url)
 
             Spacer(Modifier.height(16.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "Log",
+                    str(R.string.log),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.weight(1f),
                 )
                 if (log.isNotBlank()) {
-                    TextButton(onClick = { copyText(context, "Log", "${download.url}\n\n$log") }) { Text("Copy") }
+                    TextButton(onClick = { copyText(context, str(R.string.log), "${download.url}\n\n$log") }) { Text(str(R.string.copy)) }
                 }
             }
             Text(
-                log.ifBlank { "Nothing logged for this download." },
+                log.ifBlank { str(R.string.nothing_logged_for_this_download) },
                 style = MaterialTheme.typography.bodySmall.copy(fontFamily = SpaceMonoFont, fontWeight = FontWeight.Normal),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 softWrap = log.isBlank(),
