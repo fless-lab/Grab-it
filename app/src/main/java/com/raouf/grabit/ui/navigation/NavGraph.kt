@@ -3,6 +3,10 @@ package com.raouf.grabit.ui.navigation
 import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -86,11 +90,12 @@ fun GrabitNavGraph(
         }
     }
 
+    var browserHome by remember { mutableStateOf(true) }
     val current = navController.currentBackStackEntryAsState().value?.destination?.route
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0),
-        bottomBar = { MainBar(current, navController, banner) },
+        bottomBar = { MainBar(current, browserHome, navController, banner) },
     ) { inner ->
     NavHost(
         navController = navController,
@@ -197,6 +202,7 @@ fun GrabitNavGraph(
                 initialUrl = entry.arguments?.getString("url"),
                 onDownloadMedia = { media, page, title -> navController.navigate(Routes.media(media, page, title)) },
                 onBack = { navController.popBackStack() },
+                onHome = { browserHome = it },
                 onDownloadUrl = { url ->
                     navController.navigate(Routes.forUrl(url))
                 },

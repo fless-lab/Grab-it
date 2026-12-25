@@ -1,22 +1,18 @@
 package com.raouf.grabit.ui.browser
 
-import android.annotation.SuppressLint
+import android.app.Activity
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
-import android.graphics.Bitmap
 import android.view.View
-import android.view.ViewGroup
 import android.webkit.CookieManager
-import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebChromeClient
-import android.webkit.WebResourceError
-import android.webkit.WebResourceRequest
-import android.webkit.WebResourceResponse
-import android.webkit.WebSettings
 import android.webkit.WebView
-import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -24,7 +20,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -32,9 +27,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -49,303 +41,166 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
+import java.net.URLEncoder
 
-@SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun BrowserScreen(
     onBack: () -> Unit,
     onDownloadUrl: (String) -> Unit,
     onDownloadMedia: (url: String, page: String, title: String) -> Unit,
+    /** The shortcuts are in front: there is room for the app's own bar. */
+    onHome: (Boolean) -> Unit,
     initialUrl: String? = null,
     viewModel: BrowserViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
-    var currentUrl by rememberSaveable { mutableStateOf(initialUrl ?: "") }
-    var showHomePage by rememberSaveable { mutableStateOf(initialUrl == null) }
-    var desktop by rememberSaveable { mutableStateOf(false) }
+    val activity = context as Activity
+    val tabs = viewModel.tabs
+    val tab = tabs.current
+    var opened by rememberSaveable { mutableStateOf(false) }
     var editing by remember { mutableStateOf(false) }
+    var overview by remember { mutableStateOf(false) }
     var barVisible by remember { mutableStateOf(true) }
-    var isLoading by remember { mutableStateOf(false) }
-    var loadProgress by remember { mutableFloatStateOf(0f) }
-    var canGoBack by remember { mutableStateOf(false) }
-    var canGoForward by remember { mutableStateOf(false) }
-    var webView by remember { mutableStateOf<WebView?>(null) }
-    var failed by remember { mutableStateOf(false) }
-    // A new number replaces the web view, whose process can be killed by the system
-    var generation by remember { mutableIntStateOf(0) }
     var fullscreen by remember { mutableStateOf<View?>(null) }
     var fullscreenDone by remember { mutableStateOf<WebChromeClient.CustomViewCallback?>(null) }
-    val media = remember { mutableStateListOf<FoundMedia>() }
     var showMedia by remember { mutableStateOf(false) }
-    val videoDetected = remember(currentUrl) { isVideoPage(currentUrl) }
-    val bgColor = MaterialTheme.colorScheme.background.toArgb()
+    var link by remember { mutableStateOf<String?>(null) }
+    val videoDetected = remember(tab.url) { isVideoPage(tab.url) }
+    val background = MaterialTheme.colorScheme.background.toArgb()
 
     fun exitFullscreen() {
         fullscreen = null
         fullscreenDone?.onCustomViewHidden()
         fullscreenDone = null
     }
-    fun found(item: FoundMedia?) {
-        if (item != null && media.size < MAX_MEDIA && media.none { it.url == item.url }) media += item
-    }
     fun navigateTo(text: String) {
-        val url = when {
-            text.startsWith("http://") || text.startsWith("https://") -> text
-            text.contains(".") && !text.contains(" ") -> "https://$text"
-            else -> "https://www.google.com/search?q=${java.net.URLEncoder.encode(text, "UTF-8")}"
-        }
         editing = false
-        currentUrl = url
-        showHomePage = false
-        webView?.loadUrl(url)
+        barVisible = true
+        tab.go(addressFor(text))
     }
-    fun grab() {
-        if (media.isEmpty()) onDownloadUrl(currentUrl) else showMedia = true
+    fun share(address: String) {
+        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, address)
+        context.startActivity(Intent.createChooser(send, null))
+    }
+    fun showOverview() {
+        tabs.snap(tab)
+        overview = true
     }
 
-    LaunchedEffect(currentUrl, showHomePage) {
-        media.clear()
+    LaunchedEffect(Unit) {
+        if (!opened && initialUrl != null) tabs.open(initialUrl)
+        opened = true
+    }
+    LaunchedEffect(tab.home, overview) { onHome(tab.home && !overview) }
+    LaunchedEffect(tab, tab.url, tab.home) {
         showMedia = false
-        while (!showHomePage) {
+        while (!tab.home) {
             delay(1_500)
-            webView?.evaluateJavascript(MediaFinder.SCRIPT) { json -> parseList(json).forEach { found(MediaFinder.fromPlayer(it)) } }
+            tab.web?.evaluateJavascript(MediaFinder.SCRIPT) { json -> parseList(json).forEach { tab.found(MediaFinder.fromPlayer(it)) } }
         }
     }
-    BackHandler(enabled = !showHomePage) {
-        if (webView?.canGoBack() == true) webView?.goBack() else showHomePage = true
-    }
-    DisposableEffect(Unit) { onDispose { CookieManager.getInstance().flush() } }
-
-    val grabbable = !showHomePage && (videoDetected || media.isNotEmpty())
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        if (showHomePage) {
-            Box(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-                QuickLinksPage(
-                    onClose = onBack,
-                    onSearch = { editing = true },
-                    onQuickLinkClick = { url -> navigateTo(url) },
-                    staySignedIn = viewModel.staySignedIn.collectAsStateWithLifecycle().value,
-                    onStaySignedIn = viewModel::setStaySignedIn,
-                    onClearData = viewModel::clearData,
-                )
+    DisposableEffect(Unit) {
+        val host = object : PageHost {
+            override fun onBar(visible: Boolean) { barVisible = visible }
+            override fun onFullscreen(view: View, done: WebChromeClient.CustomViewCallback) {
+                fullscreen = view
+                fullscreenDone = done
             }
-        } else {
-            Column(Modifier.fillMaxSize().statusBarsPadding()) {
-                Box(Modifier.weight(1f)) {
-                    key(generation) {
-                        AndroidView(
-                            factory = { context ->
-                                WebView(context).apply {
-                                    layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-                                    setBackgroundColor(bgColor)
-                                    settings.apply {
-                                        javaScriptEnabled = true
-                                        domStorageEnabled = true
-                                        useWideViewPort = true
-                                        loadWithOverviewMode = true
-                                        builtInZoomControls = true
-                                        displayZoomControls = false
-                                        setSupportMultipleWindows(false)
-                                        mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
-                                        userAgentString = agent(settings.userAgentString, desktop)
-                                        mediaPlaybackRequiresUserGesture = false
-                                        cacheMode = WebSettings.LOAD_DEFAULT
-                                    }
-                                    viewModel.rememberAgent(settings.userAgentString)
-                                    val wv = this
-                                    CookieManager.getInstance().apply {
-                                        setAcceptCookie(true)
-                                        setAcceptThirdPartyCookies(wv, true)
-                                    }
-                                    // The bar leaves while reading on, and comes back at the first move up
-                                    setOnScrollChangeListener { _, _, y, _, oldY ->
-                                        if (y - oldY > SCROLL_STEP && y > SCROLL_STEP * 4) barVisible = false
-                                        else if (oldY - y > SCROLL_STEP || y == 0) barVisible = true
-                                    }
-                            webViewClient = object : WebViewClient() {
-                                override fun shouldInterceptRequest(
-                                    view: WebView?,
-                                    request: WebResourceRequest?,
-                                ): WebResourceResponse? {
-                                    val reqUrl = request?.url?.toString() ?: return null
-                                    // A page the user opens is never an ad, whatever its address looks like
-                                    if (request.isForMainFrame) return null
-                                    if (AdBlocker.shouldBlock(reqUrl, currentUrl)) {
-                                        return AdBlocker.createEmptyResponse()
-                                    }
-                                    MediaFinder.fromRequest(reqUrl)?.let { item -> view?.post { found(item) } }
-                                    return null
-                                }
+            override fun onFullscreenEnd() {
+                fullscreen = null
+                fullscreenDone = null
+            }
+            override fun onLink(url: String) { link = url }
+            override fun onMediaFile() { showMedia = true }
+        }
+        tabs.host = host
+        onDispose {
+            if (tabs.host === host) tabs.host = null
+            CookieManager.getInstance().flush()
+        }
+    }
+    BackHandler(enabled = !tab.home) { tab.back() }
 
-                                override fun onPageStarted(
-                                    view: WebView?,
-                                    url: String?,
-                                    favicon: Bitmap?,
-                                ) {
-                                    isLoading = true
-                                    barVisible = true
-                                    failed = false
-                                    url?.let {
-                                        currentUrl = it
-                                    }
-                                }
+    val grabbable = !tab.home && (videoDetected || tab.media.isNotEmpty())
+    fun grab() { if (tab.media.isEmpty()) onDownloadUrl(tab.url) else showMedia = true }
 
-                                override fun onPageFinished(view: WebView?, url: String?) {
-                                    isLoading = false
-                                    canGoBack = view?.canGoBack() ?: false
-                                    canGoForward = view?.canGoForward() ?: false
-                                    url?.let {
-                                        currentUrl = it
-                                    }
-                                    view?.evaluateJavascript(AdBlocker.CLEAN_SCRIPT, null)
-                                    // YouTube ad skip (only on YouTube)
-                                    val u = url?.lowercase() ?: ""
-                                    if ("youtube.com" in u || "youtu.be" in u) {
-                                        view?.evaluateJavascript(
-                                            AdBlocker.getYouTubeAdSkipScript(), null,
-                                        )
-                                    }
-                                }
-
-                                override fun doUpdateVisitedHistory(
-                                    view: WebView?,
-                                    url: String?,
-                                    isReload: Boolean,
-                                ) {
-                                    super.doUpdateVisitedHistory(view, url, isReload)
-                                    url?.let {
-                                        currentUrl = it
-                                        canGoBack = view?.canGoBack() ?: false
-                                        canGoForward = view?.canGoForward() ?: false
-                                    }
-                                    val u = url?.lowercase() ?: ""
-                                    if ("youtube.com" in u) {
-                                        view?.evaluateJavascript(
-                                            AdBlocker.getYouTubeAdSkipScript(), null,
-                                        )
-                                    }
-                                }
-
-                                override fun shouldOverrideUrlLoading(
-                                    view: WebView?,
-                                    request: WebResourceRequest?,
-                                ): Boolean {
-                                    val scheme = request?.url?.scheme?.lowercase() ?: return false
-                                    // Links that open other apps (snssdk, intent, market...) stay out
-                                    if (scheme != "http" && scheme != "https") return true
-                                    // Ad networks never get the page, even when a tap meant for the site was hijacked
-                                    val target = request.url.toString()
-                                    return AdBlocker.isAdNetwork(target) ||
-                                        !request.hasGesture() && !request.isRedirect && AdBlocker.shouldBlock(target, currentUrl)
-                                }
-
-                                override fun onReceivedError(
-                                    view: WebView?, request: WebResourceRequest?, error: WebResourceError?,
-                                ) {
-                                    if (request?.isForMainFrame == true) failed = true
-                                }
-
-                                /** Without this, the whole app would close with the page. */
-                                override fun onRenderProcessGone(view: WebView?, detail: RenderProcessGoneDetail?): Boolean {
-                                    failed = true
-                                    webView = null
-                                    generation++
-                                    return true
-                                }
-                            }
-
-                            webChromeClient = object : WebChromeClient() {
-                                override fun onProgressChanged(
-                                    view: WebView?,
-                                    newProgress: Int,
-                                ) {
-                                    loadProgress = newProgress / 100f
-                                }
-
-                                override fun onShowCustomView(view: View?, callback: CustomViewCallback?) {
-                                    fullscreen = view
-                                    fullscreenDone = callback
-                                }
-
-                                override fun onHideCustomView() {
-                                    fullscreen = null
-                                    fullscreenDone = null
-                                }
-                            }
-
-                            setDownloadListener { url, _, _, type, _ ->
-                                        if (type.orEmpty().startsWith("video/") || type.orEmpty().startsWith("audio/")) {
-                                            found(MediaFinder.fromPlayer(url))
-                                            showMedia = media.isNotEmpty()
-                                        }
-                                    }
-                                    webView = this
-                                    if (currentUrl.isNotBlank()) loadUrl(currentUrl)
-                                }
-                            },
-                            onRelease = { view ->
-                                if (webView === view) webView = null
-                                view.stopLoading()
-                                view.clearHistory()
-                                view.clearCache(true)
-                                view.destroy()
-                            },
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                    }
-                    if (failed) PageFailed(onRetry = { failed = false; webView?.reload() ?: generation++ })
-                    if (grabbable && !barVisible) Box(Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(16.dp)) {
-                        GrabButton(media.size, ::grab)
-                    }
-                }
-                AnimatedVisibility(barVisible, enter = expandVertically(), exit = shrinkVertically()) {
-                    BrowserBar(
-                        url = currentUrl, progress = loadProgress.takeIf { isLoading }, canGoBack = canGoBack, canGoForward = canGoForward,
-                        desktop = desktop, found = media.size.takeIf { grabbable },
-                        onBack = { if (webView?.canGoBack() == true) webView?.goBack() else showHomePage = true },
-                        onForward = { webView?.goForward() },
-                        onReload = { if (isLoading) webView?.stopLoading() else webView?.reload() },
-                        onHome = { showHomePage = true },
-                        onEdit = { editing = true },
-                        onGrab = ::grab,
-                        onDesktop = {
-                            desktop = !desktop
-                            webView?.run {
-                                settings.userAgentString = agent(WebSettings.getDefaultUserAgent(context), desktop)
-                                reload()
-                            }
-                        },
-                        onShare = {
-                            val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, currentUrl)
-                            context.startActivity(Intent.createChooser(send, null))
-                        },
-                        onClose = onBack,
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        if (tab.home) QuickLinksPage(
+            tabCount = tabs.tabs.size, onTabs = ::showOverview, onSearch = { editing = true }, onOpen = ::navigateTo,
+            staySignedIn = viewModel.staySignedIn.collectAsStateWithLifecycle().value,
+            onStaySignedIn = viewModel::setStaySignedIn, onClearData = tabs::forgetSites,
+        )
+        else Column(Modifier.fillMaxSize().statusBarsPadding()) {
+            Box(Modifier.weight(1f)) {
+                // A page whose process was killed waits for "Retry"
+                if (tab.web != null || !tab.failed) key(tab.id, tab.generation) {
+                    AndroidView(
+                        factory = { tabs.attach(tab, activity, background) }, modifier = Modifier.fillMaxSize(),
+                        onRelease = { tabs.detach(it as WebView) },
                     )
                 }
+                if (tab.failed) PageFailed(onRetry = {
+                    tab.failed = false
+                    tab.web?.reload()
+                })
+                if (grabbable && !barVisible) Box(Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(16.dp)) {
+                    GrabButton(tab.media.size, ::grab)
+                }
+            }
+            AnimatedVisibility(barVisible, enter = expandVertically(), exit = shrinkVertically()) {
+                BrowserBar(
+                    tab = tab, tabCount = tabs.tabs.size, found = tab.media.size.takeIf { grabbable },
+                    onTabs = ::showOverview, onNewTab = { tabs.open() }, onEdit = { editing = true }, onGrab = ::grab,
+                    onDesktop = { tabs.setDesktop(tab, !tab.desktop) }, onShare = { share(tab.url) },
+                    onClose = { tabs.closeAll(); onBack() },
+                )
             }
         }
-        if (editing) AddressEditor(if (showHomePage) "" else currentUrl, onGo = ::navigateTo, onDismiss = { editing = false })
+        AnimatedVisibility(overview, enter = fadeIn(), exit = fadeOut()) {
+            TabsOverview(
+                tabs = tabs.tabs, current = tab,
+                onShow = { tabs.show(it); overview = false }, onClose = tabs::close, onNew = { tabs.open(); overview = false },
+                onCloseAll = { tabs.closeAll(); overview = false }, onDismiss = { overview = false },
+            )
+        }
+        if (editing) AddressEditor(if (tab.home) "" else tab.url, onGo = ::navigateTo, onDismiss = { editing = false })
         fullscreen?.let { video ->
             BackHandler { exitFullscreen() }
             AndroidView(factory = { video }, modifier = Modifier.fillMaxSize().background(Color.Black))
         }
     }
 
-    if (showMedia && media.isNotEmpty()) {
-        MediaSheet(
-            media, onDismiss = { showMedia = false },
-            onPage = { showMedia = false; onDownloadUrl(currentUrl) },
-            onMedia = { showMedia = false; onDownloadMedia(it.url, currentUrl, webView?.title.orEmpty()) },
+    if (showMedia && tab.media.isNotEmpty()) MediaSheet(
+        tab.media, onDismiss = { showMedia = false },
+        onPage = { showMedia = false; onDownloadUrl(tab.url) },
+        onMedia = { showMedia = false; onDownloadMedia(it.url, tab.url, tab.title) },
+    )
+    link?.let { address ->
+        LinkSheet(
+            address, onDismiss = { link = null },
+            onNewTab = { link = null; tabs.open(address) },
+            onDownload = { link = null; onDownloadUrl(address) },
+            onCopy = {
+                link = null
+                context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Link", address))
+            },
+            onShare = { link = null; share(address) },
         )
     }
 }
 
-private const val SCROLL_STEP = 12
-
-/** Sites treat an app's embedded page as second class: present the same browser without that mark. */
-private fun agent(default: String, desktop: Boolean): String {
-    val plain = default.replace("; wv", "")
-    return if (!desktop) plain
-    else plain.replace(Regex("""\([^)]*\)"""), "(X11; Linux x86_64)").let { it.replace("(X11; Linux x86_64) Chrome", "(KHTML, like Gecko) Chrome") }
-        .replace("Version/4.0 ", "").replace(" Mobile", "")
+/** Words are searched; anything that looks like an address is opened. "3.5" and "e.g." are words. */
+internal fun addressFor(text: String): String {
+    val typed = text.trim()
+    val host = typed.substringBefore('/').substringBefore('?').substringBefore('#').substringBefore(':')
+    return when {
+        typed.startsWith("http://", ignoreCase = true) || typed.startsWith("https://", ignoreCase = true) -> typed
+        typed.any { it.isWhitespace() } -> searchFor(typed)
+        // Devices of the home network rarely offer a secure connection.
+        Regex("""\d{1,3}(\.\d{1,3}){3}""").matches(host) || host.equals("localhost", ignoreCase = true) -> "http://$typed"
+        Regex("""[\p{L}\p{N}_-]+(\.[\p{L}\p{N}_-]+)*\.(\p{L}{2,}|xn--[\w-]+)""").matches(host) -> "https://$typed"
+        else -> searchFor(typed)
+    }
 }
+
+private fun searchFor(words: String) = "https://www.google.com/search?q=${URLEncoder.encode(words, "UTF-8")}"

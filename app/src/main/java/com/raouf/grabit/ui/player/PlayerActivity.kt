@@ -13,6 +13,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.activity.result.contract.ActivityResultContracts
 import android.view.SurfaceView
 import android.provider.OpenableColumns
+import java.lang.ref.WeakReference
 import java.util.UUID
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.flow.first
@@ -159,13 +160,25 @@ class PlayerActivity : ComponentActivity() {
         )
 
         /** A file handed over by another app, readable for as long as the player is open. */
-        fun open(context: Context, file: Uri, title: String, isAudioOnly: Boolean) = context.startActivity(
-            Intent(context, PlayerActivity::class.java).setData(file).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                .putExtra("filePath", file.toString()).putExtra("title", title)
-                .putExtra("isAudioOnly", isAudioOnly).putExtra("external", true),
-        )
+        fun open(context: Context, file: Uri, title: String, isAudioOnly: Boolean) {
+            closePrevious()
+            context.startActivity(
+                Intent(context, PlayerActivity::class.java).setData(file).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    .putExtra("filePath", file.toString()).putExtra("title", title)
+                    .putExtra("isAudioOnly", isAudioOnly).putExtra("external", true),
+            )
+        }
+
+        private var opened: WeakReference<PlayerActivity>? = null
+
+        /** One player at a time: what was just chosen takes the place of what played, in the corner or behind another app. */
+        private fun closePrevious() {
+            opened?.get()?.finish()
+            opened = null
+        }
 
         private fun launch(context: Context, download: Download, online: Boolean, listId: Long? = null, shuffle: Boolean = false) {
+            closePrevious()
             context.startActivity(
                 Intent(context, PlayerActivity::class.java)
                     .putExtra("downloadId", download.id)
@@ -264,6 +277,7 @@ class PlayerActivity : ComponentActivity() {
     @OptIn(UnstableApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        opened = WeakReference(this)
         enableEdgeToEdge()
 
         val filePath = intent.getStringExtra("filePath") ?: run { finish(); return }

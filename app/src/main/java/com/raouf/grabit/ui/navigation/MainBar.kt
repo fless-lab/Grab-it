@@ -30,12 +30,12 @@ private enum class MainPlace(val route: String, val label: String, val icon: Ima
     SETTINGS(Routes.SETTINGS, "Settings", Icons.Outlined.Settings, Icons.Rounded.Settings),
 }
 
-/** The browser takes the whole screen, with its own bar, and comes back here when it is closed. */
+/** Over a site, the browser takes the whole screen and has its own bar. */
 private val withBar = setOf(Routes.HOME, Routes.LISTS, Routes.SETTINGS)
 
 @Composable
-fun MainBar(current: String?, navController: NavHostController, banner: @Composable () -> Unit) {
-    val shown = current in withBar
+fun MainBar(current: String?, browserHome: Boolean, navController: NavHostController, banner: @Composable () -> Unit) {
+    val shown = current in withBar || current == Routes.BROWSER && browserHome
     Column(if (shown) Modifier else Modifier.navigationBarsPadding()) {
         banner()
         if (shown) NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
@@ -46,7 +46,10 @@ fun MainBar(current: String?, navController: NavHostController, banner: @Composa
                     onClick = {
                         when {
                             here -> Unit
-                            place == MainPlace.BROWSER -> navController.navigate(Routes.browser())
+                            place == MainPlace.BROWSER -> navController.navigate(Routes.browser()) {
+                                popUpTo(Routes.HOME) { saveState = true }
+                                launchSingleTop = true
+                            }
                             else -> navController.navigate(place.route) {
                                 popUpTo(Routes.HOME) { saveState = true }
                                 launchSingleTop = true

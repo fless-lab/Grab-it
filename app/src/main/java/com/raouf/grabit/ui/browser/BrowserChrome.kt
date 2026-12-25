@@ -1,6 +1,7 @@
 package com.raouf.grabit.ui.browser
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
@@ -32,6 +34,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DesktopWindows
 import androidx.compose.material.icons.rounded.Download
@@ -70,47 +73,36 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import coil.compose.AsyncImage
-import com.raouf.grabit.ui.theme.SourceFacebook
-import com.raouf.grabit.ui.theme.SourceInstagram
-import com.raouf.grabit.ui.theme.SourceTiktok
-import com.raouf.grabit.ui.theme.SourceTwitter
+import coil.compose.SubcomposeAsyncImage
 import org.json.JSONArray
 import org.json.JSONException
 
-private data class QuickLink(
-    val name: String,
-    val url: String,
-    val color: Color,
-    val domain: String,
-) {
-    val iconUrl get() = "https://www.google.com/s2/favicons?domain=$domain&sz=128"
+private class QuickLink(val name: String, val url: String, domain: String) {
+    val iconUrl = "https://www.google.com/s2/favicons?domain=$domain&sz=128"
 }
 
-private val DailymotionBlue = Color(0xFF0066DC)
-private val VimeoCyan = Color(0xFF1AB7EA)
-private val SoundCloudOrange = Color(0xFFFF5500)
-private val RedditOrange = Color(0xFFFF4500)
-
 private val quickLinks = listOf(
-    QuickLink("YouTube", "https://m.youtube.com", Color(0xFFFF0033), "youtube.com"),
-    QuickLink("Instagram", "https://www.instagram.com", SourceInstagram, "instagram.com"),
-    QuickLink("TikTok", "https://www.tiktok.com", SourceTiktok, "tiktok.com"),
-    QuickLink("Facebook", "https://m.facebook.com", SourceFacebook, "facebook.com"),
-    QuickLink("Twitter", "https://x.com", SourceTwitter, "x.com"),
-    QuickLink("Reddit", "https://www.reddit.com", RedditOrange, "reddit.com"),
-    QuickLink("Dailymotion", "https://www.dailymotion.com", DailymotionBlue, "dailymotion.com"),
-    QuickLink("Vimeo", "https://vimeo.com", VimeoCyan, "vimeo.com"),
-    QuickLink("SoundCloud", "https://soundcloud.com", SoundCloudOrange, "soundcloud.com"),
+    QuickLink("YouTube", "https://m.youtube.com", "youtube.com"),
+    QuickLink("Instagram", "https://www.instagram.com", "instagram.com"),
+    QuickLink("TikTok", "https://www.tiktok.com", "tiktok.com"),
+    QuickLink("Facebook", "https://m.facebook.com", "facebook.com"),
+    QuickLink("X", "https://x.com", "x.com"),
+    QuickLink("Reddit", "https://www.reddit.com", "reddit.com"),
+    QuickLink("LinkedIn", "https://www.linkedin.com", "linkedin.com"),
+    QuickLink("Dailymotion", "https://www.dailymotion.com", "dailymotion.com"),
+    QuickLink("Vimeo", "https://vimeo.com", "vimeo.com"),
+    QuickLink("SoundCloud", "https://soundcloud.com", "soundcloud.com"),
+    QuickLink("Twitch", "https://m.twitch.tv", "twitch.tv"),
+    QuickLink("Pinterest", "https://www.pinterest.com", "pinterest.com"),
 )
 
 private val videoUrlPatterns = listOf(
@@ -141,16 +133,11 @@ internal fun shownHost(url: String): String =
 /** The only bar over a site: slim, at thumb's reach. */
 @Composable
 internal fun BrowserBar(
-    url: String,
-    progress: Float?,
-    canGoBack: Boolean,
-    canGoForward: Boolean,
-    desktop: Boolean,
+    tab: BrowserTab,
+    tabCount: Int,
     found: Int?,
-    onBack: () -> Unit,
-    onForward: () -> Unit,
-    onReload: () -> Unit,
-    onHome: () -> Unit,
+    onTabs: () -> Unit,
+    onNewTab: () -> Unit,
     onEdit: () -> Unit,
     onGrab: () -> Unit,
     onDesktop: () -> Unit,
@@ -158,7 +145,8 @@ internal fun BrowserBar(
     onClose: () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
-    val tint = MaterialTheme.colorScheme.onSurface
+    val ink = MaterialTheme.colorScheme.onSurface
+    val progress = tab.progress
     Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)) {
         Box(Modifier.fillMaxWidth().height(2.dp)) {
             if (progress != null) LinearProgressIndicator(
@@ -167,39 +155,42 @@ internal fun BrowserBar(
             )
         }
         Row(
-            Modifier.fillMaxWidth().navigationBarsPadding().height(52.dp).padding(horizontal = 4.dp),
+            Modifier.fillMaxWidth().navigationBarsPadding().height(54.dp).padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onBack) {
-                Icon(if (canGoBack) Icons.AutoMirrored.Rounded.ArrowBack else Icons.Rounded.Home, if (canGoBack) "Back" else "Home", tint = tint)
+            IconButton(tab::back) {
+                Icon(if (tab.canGoBack) Icons.AutoMirrored.Rounded.ArrowBack else Icons.Rounded.Home, if (tab.canGoBack) "Back" else "Home", tint = ink)
             }
             Row(
-                Modifier.weight(1f).height(38.dp).clip(RoundedCornerShape(19.dp)).background(MaterialTheme.colorScheme.surface)
+                Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surface)
                     .clickable(onClickLabel = "Change the address", onClick = onEdit).padding(horizontal = 14.dp),
-                horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (url.startsWith("https://")) {
+                if (tab.url.startsWith("https://")) {
                     Icon(Icons.Rounded.Lock, "Secure", Modifier.size(12.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.width(8.dp))
                 }
-                Text(shownHost(url), style = MaterialTheme.typography.bodyMedium, color = tint, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(shownHost(tab.url), style = MaterialTheme.typography.bodyMedium, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            Spacer(Modifier.width(4.dp))
+            Spacer(Modifier.width(6.dp))
             if (found != null) GrabButton(found, onGrab)
+            TabsButton(tabCount, onTabs)
             Box {
-                IconButton({ menu = true }) { Icon(Icons.Rounded.MoreVert, "Menu", tint = tint) }
+                IconButton({ menu = true }) { Icon(Icons.Rounded.MoreVert, "Menu", tint = ink) }
                 DropdownMenu(menu, { menu = false }) {
                     @Composable
                     fun entry(text: String, icon: ImageVector, enabled: Boolean = true, action: () -> Unit) = DropdownMenuItem(
                         text = { Text(text) }, leadingIcon = { Icon(icon, null) }, enabled = enabled,
                         onClick = { menu = false; action() },
                     )
-                    entry("Forward", Icons.AutoMirrored.Rounded.ArrowForward, canGoForward, onForward)
-                    entry(if (progress != null) "Stop" else "Reload", if (progress != null) Icons.Rounded.Close else Icons.Rounded.Refresh, true, onReload)
-                    entry(if (desktop) "Mobile site" else "Desktop site", Icons.Rounded.DesktopWindows, true, onDesktop)
-                    entry("Share", Icons.Rounded.Share, true, onShare)
-                    entry("Home", Icons.Rounded.Home, true, onHome)
-                    entry("Close the browser", Icons.Rounded.Close, true, onClose)
+                    entry("New tab", Icons.Rounded.Add, action = onNewTab)
+                    entry("Forward", Icons.AutoMirrored.Rounded.ArrowForward, tab.canGoForward) { tab.web?.goForward() }
+                    if (progress != null) entry("Stop", Icons.Rounded.Close) { tab.web?.stopLoading() }
+                    else entry("Reload", Icons.Rounded.Refresh) { tab.web?.reload() }
+                    entry(if (tab.desktop) "Mobile site" else "Desktop site", Icons.Rounded.DesktopWindows, action = onDesktop)
+                    entry("Share", Icons.Rounded.Share, action = onShare)
+                    entry("Home", Icons.Rounded.Home) { tab.home = true }
+                    entry("Close the browser", Icons.Rounded.Close, action = onClose)
                 }
             }
         }
@@ -314,150 +305,87 @@ internal fun PageFailed(onRetry: () -> Unit) {
     }
 }
 
-// ---- Home page with quick links ----
-
+/** A new tab: where to go, and what the browser keeps. */
 @Composable
 internal fun QuickLinksPage(
-    onClose: () -> Unit,
+    tabCount: Int,
+    onTabs: () -> Unit,
     onSearch: () -> Unit,
-    onQuickLinkClick: (String) -> Unit,
+    onOpen: (String) -> Unit,
     staySignedIn: Boolean,
     onStaySignedIn: (Boolean) -> Unit,
     onClearData: () -> Unit,
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 20.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+    val colors = MaterialTheme.colorScheme
+    var confirm by remember { mutableStateOf(false) }
+    LazyVerticalGrid(
+        GridCells.Adaptive(96.dp), Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(16.dp, 14.dp, 16.dp, 32.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, "Close", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
-        }
-        Spacer(Modifier.height(24.dp))
-
-        Text(
-            "Grab'it Browser",
-            style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.onBackground,
-        )
-        Spacer(Modifier.height(6.dp))
-        Text(
-            "Ads blocked",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier
-                .clip(RoundedCornerShape(20.dp))
-                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.08f))
-                .padding(horizontal = 12.dp, vertical = 4.dp),
-        )
-
-        Spacer(Modifier.height(24.dp))
-        Row(
-            Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(26.dp))
-                .background(MaterialTheme.colorScheme.surface).clickable(onClick = onSearch).padding(horizontal = 18.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(Icons.Rounded.Search, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.width(12.dp))
-            Text("Search or type an address", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Spacer(Modifier.height(28.dp))
-
-        Text(
-            "Quick access",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 8.dp, bottom = 12.dp),
-        )
-
-        LazyVerticalGrid(
-            modifier = Modifier.weight(1f),
-            columns = GridCells.Fixed(3),
-            contentPadding = PaddingValues(horizontal = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            items(quickLinks) { link ->
-                QuickLinkItem(
-                    name = link.name,
-                    color = link.color,
-                    iconUrl = link.iconUrl,
-                    onClick = { onQuickLinkClick(link.url) },
-                )
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Browser", Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.headlineLarge, color = colors.onBackground)
+                TabsButton(tabCount, onTabs)
             }
         }
-
-        Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                .toggleable(staySignedIn, role = Role.Switch, onValueChange = onStaySignedIn).padding(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text("Stay signed in to sites", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onBackground)
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            Row(
+                Modifier.padding(top = 8.dp, bottom = 16.dp).fillMaxWidth().height(60.dp).clip(RoundedCornerShape(18.dp)).background(colors.surface)
+                    .clickable(role = Role.Button, onClick = onSearch).padding(horizontal = 18.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Rounded.Search, null, Modifier.size(22.dp), tint = colors.onSurfaceVariant)
+                Text("Search or type an address", Modifier.padding(start = 12.dp), style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
+            }
+        }
+        items(quickLinks) { link -> QuickLinkItem(link) { onOpen(link.url) } }
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            Column(Modifier.padding(top = 24.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(colors.surface)) {
+                Row(
+                    Modifier.fillMaxWidth().toggleable(staySignedIn, role = Role.Switch, onValueChange = onStaySignedIn).padding(16.dp, 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                        Text("Stay signed in to sites", style = MaterialTheme.typography.titleMedium, color = colors.onSurface)
+                        Text(
+                            if (staySignedIn) "Sites remember you. Your history is never kept." else "Sites forget you when you close the browser or Grab'it.",
+                            style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant,
+                        )
+                    }
+                    Switch(staySignedIn, onCheckedChange = null)
+                }
                 Text(
-                    if (staySignedIn) "Your history is never kept." else "Everything is erased when you close the browser.",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    "Sign out of every site now", Modifier.fillMaxWidth().clickable(role = Role.Button) { confirm = true }.padding(16.dp),
+                    style = MaterialTheme.typography.titleMedium, color = colors.onSurface,
                 )
             }
-            Switch(staySignedIn, onCheckedChange = null)
-        }
-        var confirm by remember { mutableStateOf(false) }
-        TextButton(onClick = { confirm = true }) {
-            Text("Sign out everywhere now", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Spacer(Modifier.height(12.dp))
-        if (confirm) {
-            AlertDialog(
-                onDismissRequest = { confirm = false },
-                title = { Text("Clear browsing data?") },
-                text = { Text("You'll be signed out of every site opened in this browser. Your downloads stay.") },
-                confirmButton = { TextButton({ confirm = false; onClearData() }) { Text("Clear") } },
-                dismissButton = { TextButton({ confirm = false }) { Text("Cancel") } },
-            )
         }
     }
+    if (confirm) AlertDialog(
+        onDismissRequest = { confirm = false },
+        title = { Text("Sign out of every site?") },
+        text = { Text("Everything sites saved in this browser is erased. Your downloads stay.") },
+        confirmButton = { TextButton({ confirm = false; onClearData() }) { Text("Sign out") } },
+        dismissButton = { TextButton({ confirm = false }) { Text("Cancel") } },
+    )
 }
 
 @Composable
-private fun QuickLinkItem(
-    name: String,
-    color: Color,
-    iconUrl: String,
-    onClick: () -> Unit,
+private fun QuickLinkItem(link: QuickLink, onClick: () -> Unit) = Column(
+    Modifier.clip(RoundedCornerShape(16.dp)).clickable(role = Role.Button, onClick = onClick).padding(vertical = 10.dp),
+    horizontalAlignment = Alignment.CenterHorizontally,
 ) {
-    Column(
-        modifier = Modifier
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 4.dp, vertical = 10.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Box(
-            modifier = Modifier
-                .size(48.dp)
-                .clip(CircleShape)
-                .background(color.copy(alpha = 0.1f)),
-            contentAlignment = Alignment.Center,
-        ) {
-            AsyncImage(
-                model = iconUrl,
-                contentDescription = name,
-                modifier = Modifier
-                    .size(24.dp)
-                    .clip(CircleShape),
-            )
-        }
-        Spacer(Modifier.height(6.dp))
-        Text(
-            text = name,
-            style = TextStyle(fontSize = 11.sp),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+    Box(Modifier.size(56.dp).clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surface), contentAlignment = Alignment.Center) {
+        // Without a network the first letter stands in for the picture
+        Text(link.name.take(1), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        SubcomposeAsyncImage(link.iconUrl, null, Modifier.fillMaxSize(), success = {
+            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface), contentAlignment = Alignment.Center) {
+                Image(it.painter, null, Modifier.size(30.dp).clip(RoundedCornerShape(8.dp)))
+            }
+        })
     }
+    Text(
+        link.name, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onBackground,
+        maxLines = 1, overflow = TextOverflow.Ellipsis,
+    )
 }

@@ -97,11 +97,14 @@
             android:launchMode="singleTop"
             android:theme="@style/Theme.Grabit" />
 
-        <!-- "Open with" for videos and music from other apps -->
+        <!-- "Open with" for videos and music from other apps. A new task each time: joining the player's small window
+             would open the new video in that window. -->
         <activity
             android:name=".OpenMediaActivity"
             android:exported="true"
-            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:documentLaunchMode="always"
+            android:autoRemoveFromRecents="true"
             android:theme="@style/Theme.Grabit.Transparent">
             <intent-filter android:label="Play with Grab\'it">
                 <action android:name="android.intent.action.VIEW" />

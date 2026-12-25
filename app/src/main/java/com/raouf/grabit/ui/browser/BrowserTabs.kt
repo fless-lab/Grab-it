@@ -1,0 +1,368 @@
+package com.raouf.grabit.ui.browser
+
+import android.annotation.SuppressLint
+import android.app.Activity
+import android.content.Context
+import android.content.MutableContextWrapper
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.os.Handler
+import android.os.Looper
+import android.view.View
+import android.view.ViewGroup
+import android.webkit.CookieManager
+import android.webkit.RenderProcessGoneDetail
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebSettings
+import android.webkit.WebStorage
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import com.raouf.grabit.data.db.DownloadDao
+import com.raouf.grabit.data.prefs.UserPreferences
+import com.raouf.grabit.engine.BrowserSessions
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/** One open page. Without an address it is a new tab, showing the shortcuts. */
+class BrowserTab(val id: Long, address: String = "") {
+    var url by mutableStateOf(address)
+    var title by mutableStateOf("")
+    var home by mutableStateOf(address.isEmpty())
+    var desktop by mutableStateOf(false)
+    /** Between 0 and 1 while the page loads. */
+    var progress by mutableStateOf<Float?>(null)
+    var canGoBack by mutableStateOf(false)
+    var canGoForward by mutableStateOf(false)
+    var failed by mutableStateOf(false)
+    /** What the page looked like when it was last left, kept in memory only. */
+    var picture by mutableStateOf<ImageBitmap?>(null)
+    val media = mutableStateListOf<FoundMedia>()
+    var web by mutableStateOf<WebView?>(null)
+        internal set
+    /** Changes when the page needs a new view: the old one was closed to save memory, or killed by the system. */
+    var generation by mutableIntStateOf(0)
+        internal set
+    internal var usedAt = 0L
+
+    fun found(item: FoundMedia?) {
+        if (item != null && media.size < MAX_MEDIA && media.none { it.url == item.url }) media += item
+    }
+
+    fun go(address: String) {
+        url = address
+        home = false
+        failed = false
+        web?.loadUrl(address)
+    }
+
+    /** The page before, or the shortcuts. */
+    fun back() {
+        if (web?.canGoBack() == true) web?.goBack() else home = true
+    }
+}
+
+/** What a page asks of the screen that shows it. */
+interface PageHost {
+    fun onBar(visible: Boolean)
+    fun onFullscreen(view: View, done: WebChromeClient.CustomViewCallback)
+    fun onFullscreenEnd()
+    fun onLink(url: String)
+    fun onMediaFile()
+}
+
+/**
+ * The open tabs. They outlive the browser's screen, so that looking at a preview or at the downloads loses nothing, and
+ * go away with the app. Nothing about them is ever written down.
+ */
+@Singleton
+class BrowserTabs @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val sessions: BrowserSessions,
+    private val prefs: UserPreferences,
+    private val dao: DownloadDao,
+) {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private var nextId = 1L
+    private var clock = 0L
+    val tabs = mutableStateListOf<BrowserTab>()
+    var current by mutableStateOf(BrowserTab(0))
+        private set
+    var host: PageHost? = null
+
+    init {
+        // The system may have ended the app before the last visit was erased
+        scope.launch { eraseVisit() }
+        open()
+    }
+
+    fun open(url: String = ""): BrowserTab {
+        // A tab still on its shortcuts takes the page rather than staying behind, empty
+        val tab = current.takeIf { it in tabs && it.home && it.web == null }?.also { if (url.isNotEmpty()) it.go(url) }
+            ?: BrowserTab(nextId++, url).also { tabs.add(tabs.indexOf(current) + 1, it) }
+        show(tab)
+        return tab
+    }
+
+    fun show(tab: BrowserTab) {
+        if (current !== tab) snap(current)
+        current = tab
+        tab.usedAt = ++clock
+    }
+
+    fun close(tab: BrowserTab) {
+        val at = tabs.indexOf(tab)
+        if (at < 0) return
+        tabs.removeAt(at)
+        release(tab)
+        if (tab === current) tabs.getOrNull(at.coerceAtMost(tabs.lastIndex))?.let(::show) ?: run { open() }
+    }
+
+    /** Ends the visit: every page closes, and unless the person stays signed in, sites forget them. */
+    fun closeAll() {
+        tabs.toList().forEach(::release)
+        tabs.clear()
+        open()
+        scope.launch { eraseVisit() }
+    }
+
+    fun forgetSites() {
+        sessions.clear()
+        WebStorage.getInstance().deleteAllData()
+    }
+
+    private suspend fun eraseVisit() {
+        if (prefs.staySignedIn.first()) return
+        try {
+            sessions.clear(keepFiles = dao.countNeedingAccount() > 0)
+            WebStorage.getInstance().deleteAllData()
+        } catch (_: RuntimeException) {
+            // The system's web component is missing or being updated
+        }
+    }
+
+    /** Keeps a small picture of the page, for the overview. */
+    fun snap(tab: BrowserTab) {
+        val web = tab.web ?: return
+        if (tab.home || web.width == 0 || web.height == 0) return
+        try {
+            val scale = SNAP_WIDTH.toFloat() / web.width
+            val height = (web.width * SNAP_RATIO).toInt().coerceAtMost(web.height)
+            val bitmap = Bitmap.createBitmap(SNAP_WIDTH, (height * scale).toInt().coerceAtLeast(1), Bitmap.Config.RGB_565)
+            Canvas(bitmap).run {
+                scale(scale, scale)
+                translate(-web.scrollX.toFloat(), -web.scrollY.toFloat())
+                web.draw(this)
+            }
+            tab.picture = bitmap.asImageBitmap()
+        } catch (_: RuntimeException) {
+            // Some pages can't be drawn: the overview shows their name
+        }
+    }
+
+    private fun release(tab: BrowserTab) {
+        val web = tab.web ?: return
+        tab.web = null
+        tab.generation++
+        (web.parent as? ViewGroup)?.removeView(web)
+        web.stopLoading()
+        web.clearHistory()
+        web.clearCache(true)
+        web.destroy()
+    }
+
+    /** The tab's page, ready to be shown in [activity]. Pages left alone for long are closed, and load again when needed. */
+    fun attach(tab: BrowserTab, activity: Activity, background: Int): WebView {
+        val web = tab.web ?: create(tab, activity, background).also { page ->
+            tab.web = page
+            page.loadUrl(tab.url)
+            tabs.filter { it !== tab && it.web != null }.sortedByDescending { it.usedAt }.drop(MAX_ALIVE - 1).forEach(::release)
+        }
+        // Menus and dialogs of the page need the screen; when it goes, detach() lets go of it
+        (web.context as MutableContextWrapper).baseContext = activity
+        (web.parent as? ViewGroup)?.removeView(web)
+        web.onResume()
+        return web
+    }
+
+    fun detach(web: WebView) {
+        (web.context as? MutableContextWrapper)?.baseContext = context
+        web.onPause()
+    }
+
+    fun setDesktop(tab: BrowserTab, on: Boolean) {
+        tab.desktop = on
+        tab.web?.run {
+            settings.userAgentString = agent(WebSettings.getDefaultUserAgent(context), on)
+            reload()
+        }
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun create(tab: BrowserTab, activity: Activity, background: Int) = WebView(MutableContextWrapper(activity)).apply {
+        layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        setBackgroundColor(background)
+        settings.apply {
+            javaScriptEnabled = true
+            domStorageEnabled = true
+            useWideViewPort = true
+            loadWithOverviewMode = true
+            builtInZoomControls = true
+            displayZoomControls = false
+            setSupportMultipleWindows(false)
+            mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+            userAgentString = agent(userAgentString, tab.desktop)
+            mediaPlaybackRequiresUserGesture = false
+            cacheMode = WebSettings.LOAD_DEFAULT
+        }
+        sessions.rememberAgent(settings.userAgentString)
+        CookieManager.getInstance().setAcceptCookie(true)
+        CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+        // The bar leaves while reading on, and comes back at the first move up
+        setOnScrollChangeListener { _, _, y, _, oldY ->
+            if (y - oldY > SCROLL_STEP && y > SCROLL_STEP * 4) host?.onBar(false)
+            else if (oldY - y > SCROLL_STEP || y == 0) host?.onBar(true)
+        }
+        setOnLongClickListener {
+            val hit = hitTestResult
+            when (hit.type) {
+                WebView.HitTestResult.SRC_ANCHOR_TYPE, WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE -> {
+                    // For a picture inside a link, only this gives the link
+                    val answer = Handler(Looper.getMainLooper()) { message ->
+                        message.data.getString("url")?.takeIf { it.startsWith("http") }?.let { host?.onLink(it) }
+                        true
+                    }
+                    requestFocusNodeHref(answer.obtainMessage())
+                    true
+                }
+                else -> false
+            }
+        }
+        webViewClient = PageClient(tab)
+        webChromeClient = object : WebChromeClient() {
+            override fun onProgressChanged(view: WebView?, newProgress: Int) {
+                if (tab.progress != null) tab.progress = newProgress / 100f
+            }
+
+            override fun onReceivedTitle(view: WebView?, title: String?) {
+                tab.title = title.orEmpty()
+            }
+
+            override fun onShowCustomView(view: View?, callback: CustomViewCallback?) {
+                if (view != null && callback != null) host?.onFullscreen(view, callback)
+            }
+
+            override fun onHideCustomView() {
+                host?.onFullscreenEnd()
+            }
+        }
+        setDownloadListener { url, _, _, type, _ ->
+            if (type.orEmpty().startsWith("video/") || type.orEmpty().startsWith("audio/")) {
+                tab.found(MediaFinder.fromPlayer(url))
+                if (tab === current && tab.media.isNotEmpty()) host?.onMediaFile()
+            }
+        }
+    }
+
+    private inner class PageClient(private val tab: BrowserTab) : WebViewClient() {
+
+        override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
+            val url = request?.url?.toString() ?: return null
+            // A page the user opens is never an ad, whatever its address looks like
+            if (request.isForMainFrame) return null
+            if (AdBlocker.shouldBlock(url, tab.url)) return AdBlocker.createEmptyResponse()
+            MediaFinder.fromRequest(url)?.let { item -> view?.post { tab.found(item) } }
+            return null
+        }
+
+        override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
+            tab.progress = 0f
+            tab.failed = false
+            moveTo(view, url)
+            if (tab === current) host?.onBar(true)
+        }
+
+        override fun onPageFinished(view: WebView?, url: String?) {
+            tab.progress = null
+            moveTo(view, url)
+            view?.evaluateJavascript(AdBlocker.CLEAN_SCRIPT, null)
+            skipYouTubeAds(view, url)
+        }
+
+        override fun doUpdateVisitedHistory(view: WebView?, url: String?, isReload: Boolean) {
+            super.doUpdateVisitedHistory(view, url, isReload)
+            moveTo(view, url)
+            skipYouTubeAds(view, url)
+        }
+
+        private fun moveTo(view: WebView?, url: String?) {
+            if (url != null && url != tab.url) {
+                tab.url = url
+                tab.media.clear()
+            }
+            tab.canGoBack = view?.canGoBack() == true
+            tab.canGoForward = view?.canGoForward() == true
+        }
+
+        private fun skipYouTubeAds(view: WebView?, url: String?) {
+            val site = shownHost(url.orEmpty()).lowercase()
+            if (site.endsWith("youtube.com") || site == "youtu.be") view?.evaluateJavascript(AdBlocker.getYouTubeAdSkipScript(), null)
+        }
+
+        override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+            val scheme = request?.url?.scheme?.lowercase() ?: return false
+            // Links that open other apps (snssdk, intent, market...) stay out
+            if (scheme != "http" && scheme != "https") return true
+            // Ad networks never get the page, even when a tap meant for the site was hijacked
+            val target = request.url.toString()
+            return AdBlocker.isAdNetwork(target) ||
+                !request.hasGesture() && !request.isRedirect && AdBlocker.shouldBlock(target, tab.url)
+        }
+
+        override fun onReceivedError(view: WebView?, request: WebResourceRequest?, error: WebResourceError?) {
+            if (request?.isForMainFrame == true) tab.failed = true
+        }
+
+        /** Without this, the whole app would close with the page. */
+        override fun onRenderProcessGone(view: WebView?, detail: RenderProcessGoneDetail?): Boolean {
+            tab.failed = true
+            tab.progress = null
+            tab.web = null
+            tab.generation++
+            (view?.parent as? ViewGroup)?.removeView(view)
+            view?.destroy()
+            return true
+        }
+    }
+
+    private companion object {
+        /** Each live page takes a lot of memory. */
+        const val MAX_ALIVE = 4
+        const val SNAP_WIDTH = 360
+        const val SNAP_RATIO = 1.25f
+        const val SCROLL_STEP = 12
+    }
+}
+
+/** Sites treat an app's embedded page as second class: present the same browser without that mark. */
+internal fun agent(default: String, desktop: Boolean): String {
+    val plain = default.replace("; wv", "")
+    return if (!desktop) plain
+    else plain.replace(Regex("""\([^)]*\)"""), "(X11; Linux x86_64)").let { it.replace("(X11; Linux x86_64) Chrome", "(KHTML, like Gecko) Chrome") }
+        .replace("Version/4.0 ", "").replace(" Mobile", "")
+}

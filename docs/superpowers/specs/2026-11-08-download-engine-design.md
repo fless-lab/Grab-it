@@ -352,6 +352,11 @@ cookies ni les identifiants. Débits mesurés sur appareils réels avant toute a
 vitesse, sous-titres, piste audio, verrouillage, rotation, remplissage, reprise là où on s'était arrêté, priorité audio
 face aux autres apps. Ensuite : écoute en arrière-plan avec notification, file de lecture, minuterie de sommeil.
 
+**Regarder pendant le téléchargement (demandé le 2026-12-25).** « Regarder » lit ce qui est déjà arrivé, attend quand on
+rattrape le téléchargement et repart seul. La barre montre jusqu'où c'est disponible. Si le début du fichier n'est pas
+lisible, lecture depuis le site. Dès que le téléchargement finit, passage au fichier local, à la même position et sans
+rien toucher.
+
 **Couverture des sites (demandé le 2026-12-23).** Viser presque tout : réseaux sociaux, LinkedIn, sites vidéo et audio,
 posts à plusieurs médias, images. Un tableau de sites essayés pour de vrai avec le résultat ; ce qui échoue l'annonce
 clairement. Le contenu privé passe par la connexion du compte de l'utilisateur dans le navigateur intégré.
