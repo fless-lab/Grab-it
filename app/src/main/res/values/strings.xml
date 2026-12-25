@@ -13,6 +13,7 @@
     <string name="added_to_your_downloads">Added to your downloads</string>
     <string name="all">All</string>
     <string name="allow">Allow</string>
+    <string name="allow_ads_on_this_site">Allow ads on this site</string>
     <string name="allowed">Allowed</string>
     <string name="already_downloaded_ready_to_install">Already downloaded, ready to install. Your files and settings stay.</string>
     <string name="already_in_your_downloads">already in your downloads</string>
@@ -37,6 +38,7 @@
     <string name="best_picture">Best picture</string>
     <string name="best_version">Best version</string>
     <string name="billions">%1$sB</string>
+    <string name="block_ads_on_this_site">Block ads on this site</string>
     <string name="boost_x">Boost %1$s</string>
     <string name="bright">Bright</string>
     <string name="brightness_x">Brightness %1$s</string>

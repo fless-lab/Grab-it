@@ -243,6 +243,33 @@ object AdBlocker {
         })();
     """.trimIndent()
 
+    /** Removes the ads YouTube describes to its own player, so that none is ever asked for. */
+    val YOUTUBE_PRUNE_SCRIPT = """
+        (function() {
+            var keys = ['adPlacements', 'playerAds', 'adSlots', 'adBreakHeartbeatParams'];
+            function prune(o) {
+                if (o && typeof o === 'object') {
+                    keys.forEach(function(k) { if (k in o) delete o[k]; });
+                    if (o.playerResponse) prune(o.playerResponse);
+                }
+                return o;
+            }
+            var parse = JSON.parse;
+            JSON.parse = function() { return prune(parse.apply(this, arguments)); };
+            var json = Response.prototype.json;
+            Response.prototype.json = function() { return json.apply(this, arguments).then(prune); };
+            var first;
+            Object.defineProperty(window, 'ytInitialPlayerResponse', {
+                configurable: true, get: function() { return first; }, set: function(v) { first = prune(v); }
+            });
+        })();
+    """.trimIndent()
+
+    /** A script that puts [style] in the page, once. */
+    fun addStyle(style: String): String =
+        "(function(c){if(document.getElementById('grabit-hide'))return;var s=document.createElement('style');s.id='grabit-hide';s.textContent=c;" +
+            "(document.head||document.documentElement).appendChild(s);})(${org.json.JSONObject.quote(style)});"
+
     /** Closes the holes left by blocked ads. Only exact ad markers: a site's own windows must stay. */
     val CLEAN_SCRIPT = """
         (function() {

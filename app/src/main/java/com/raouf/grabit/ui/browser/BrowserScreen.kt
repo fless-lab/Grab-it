@@ -163,6 +163,7 @@ fun BrowserScreen(
                     onClose = { tabs.closeAll(); onBack() },
                     favorite = favorites.any { it.url == tab.url }, onFavorite = { viewModel.toggleFavorite(tab.url, tab.title) },
                     onDownloads = onDownloads,
+                    blocksAds = tabs.blocksAds(tab.url), onBlocksAds = { tabs.setBlocksAds(tab, !tabs.blocksAds(tab.url)) },
                 )
             }
         }

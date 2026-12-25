@@ -1,0 +1,5 @@
+Filter lists shipped with Grab'it, unmodified:
+- EasyList and EasyPrivacy, https://easylist.to, by The EasyList authors
+- Liste FR, https://easylist-downloads.adblockplus.org/liste_fr.txt, by its authors
+They are used under the GNU General Public License v3 (or later) or Creative Commons Attribution-ShareAlike 3.0 (or later),
+see https://easylist.to/pages/licence.html

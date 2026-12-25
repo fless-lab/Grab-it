@@ -12,6 +12,7 @@
     <string name="added_to_your_downloads">Ajouté à vos téléchargements</string>
     <string name="all">Tout</string>
     <string name="allow">Autoriser</string>
+    <string name="allow_ads_on_this_site">Autoriser les pubs sur ce site</string>
     <string name="allowed">Autorisé</string>
     <string name="already_downloaded_ready_to_install">Déjà téléchargée, prête à installer. Vos fichiers et vos réglages restent.</string>
     <string name="already_in_your_downloads">déjà dans vos téléchargements</string>
@@ -36,6 +37,7 @@
     <string name="best_picture">Meilleure image</string>
     <string name="best_version">Meilleure version</string>
     <string name="billions">%1$s Md</string>
+    <string name="block_ads_on_this_site">Bloquer les pubs sur ce site</string>
     <string name="boost_x">Volume renforcé %1$s</string>
     <string name="bright">Clair</string>
     <string name="brightness_x">Luminosité %1$s</string>

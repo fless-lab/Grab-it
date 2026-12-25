@@ -1,5 +1,6 @@
 package com.raouf.grabit.data.prefs
 
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import com.raouf.grabit.engine.model.DownloadHours
 import com.raouf.grabit.ui.theme.ThemeMode
 import android.content.Context
@@ -36,6 +37,7 @@ class UserPreferences @Inject constructor(
         val HIDE_FROM_GALLERY = booleanPreferencesKey("hide_from_gallery")
         val STAY_SIGNED_IN = booleanPreferencesKey("stay_signed_in")
         val FAVORITES = stringPreferencesKey("favorites")
+        val ADS_ALLOWED = stringSetPreferencesKey("ads_allowed_sites")
         val SKIPPED_VERSION_TAG = stringPreferencesKey("skipped_version_tag")
         val UPDATE_LATER_VERSION = stringPreferencesKey("update_later_version")
         val UPDATE_LATER_UNTIL = longPreferencesKey("update_later_until")
@@ -202,6 +204,13 @@ class UserPreferences @Inject constructor(
 
     suspend fun editFavorites(change: (String) -> String) {
         context.dataStore.edit { it[Keys.FAVORITES] = change(it[Keys.FAVORITES] ?: "") }
+    }
+
+    /** Sites where the user turned ad blocking off. */
+    val adsAllowed: Flow<Set<String>> = context.dataStore.data.map { it[Keys.ADS_ALLOWED].orEmpty() }
+
+    suspend fun setAdsAllowed(site: String, allowed: Boolean) {
+        context.dataStore.edit { it[Keys.ADS_ALLOWED] = it[Keys.ADS_ALLOWED].orEmpty().let { all -> if (allowed) all + site else all - site } }
     }
 
     /** Browser sign-ins outlive the visit. Off: nothing of a visit is kept. */

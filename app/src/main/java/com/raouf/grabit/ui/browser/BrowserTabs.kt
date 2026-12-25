@@ -1,5 +1,9 @@
 package com.raouf.grabit.ui.browser
 
+import kotlinx.coroutines.withContext
+import androidx.webkit.WebViewFeature
+import androidx.webkit.WebViewCompat
+import androidx.webkit.ScriptHandler
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
@@ -60,6 +64,7 @@ class BrowserTab(val id: Long, address: String = "") {
     var generation by mutableIntStateOf(0)
         internal set
     internal var usedAt = 0L
+    internal var pruner: ScriptHandler? = null
 
     fun found(item: FoundMedia?) {
         if (item != null && media.size < MAX_MEDIA && media.none { it.url == item.url }) media += item
@@ -99,6 +104,7 @@ class BrowserTabs @Inject constructor(
     private val sessions: BrowserSessions,
     private val prefs: UserPreferences,
     private val dao: DownloadDao,
+    private val filters: FilterLists,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var nextId = 1L
@@ -107,11 +113,45 @@ class BrowserTabs @Inject constructor(
     var current by mutableStateOf(BrowserTab(0))
         private set
     var host: PageHost? = null
+    /** Sites where ads are let through. */
+    var adsAllowed by mutableStateOf(emptySet<String>())
+        private set
 
     init {
         // The system may have ended the app before the last visit was erased
         scope.launch { eraseVisit() }
+        scope.launch { prefs.adsAllowed.collect { adsAllowed = it } }
         open()
+    }
+
+    fun blocksAds(url: String) = siteOf(hostOf(url)) !in adsAllowed
+
+    fun setBlocksAds(tab: BrowserTab, on: Boolean) {
+        val site = siteOf(hostOf(tab.url))
+        adsAllowed = if (on) adsAllowed - site else adsAllowed + site
+        scope.launch { prefs.setAdsAllowed(site, !on) }
+        tab.web?.let { pruneAds(tab, it) }
+        tab.web?.reload()
+    }
+
+    /** YouTube's ads come from the same servers as its videos: they are taken out of what the page reads, before it does. */
+    private fun pruneAds(tab: BrowserTab, web: WebView) {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) return
+        val wanted = "youtube.com" !in adsAllowed
+        if (wanted && tab.pruner == null) tab.pruner = WebViewCompat.addDocumentStartJavaScript(web, AdBlocker.YOUTUBE_PRUNE_SCRIPT, setOf("https://*.youtube.com"))
+        else if (!wanted) tab.pruner = tab.pruner?.let { it.remove(); null }
+    }
+
+    /** Hides what the lists name on this page. */
+    private fun hideAds(tab: BrowserTab, web: WebView) {
+        val engine = filters.engine ?: return
+        if (!blocksAds(tab.url)) return
+        val host = hostOf(tab.url)
+        scope.launch {
+            val style = withContext(Dispatchers.Default) { engine.styleFor(host) }
+            // The page may be gone, or another one, by now
+            if (style.isNotEmpty() && tab.web === web && hostOf(tab.url) == host) web.evaluateJavascript(AdBlocker.addStyle(style), null)
+        }
     }
 
     fun open(url: String = ""): BrowserTab {
@@ -181,6 +221,7 @@ class BrowserTabs @Inject constructor(
     private fun release(tab: BrowserTab) {
         val web = tab.web ?: return
         tab.web = null
+        tab.pruner = null
         tab.generation++
         (web.parent as? ViewGroup)?.removeView(web)
         web.stopLoading()
@@ -191,8 +232,10 @@ class BrowserTabs @Inject constructor(
 
     /** The tab's page, ready to be shown in [activity]. Pages left alone for long are closed, and load again when needed. */
     fun attach(tab: BrowserTab, activity: Activity, background: Int): WebView {
+        filters.prepare()
         val web = tab.web ?: create(tab, activity, background).also { page ->
             tab.web = page
+            pruneAds(tab, page)
             page.loadUrl(tab.url)
             tabs.filter { it !== tab && it.web != null }.sortedByDescending { it.usedAt }.drop(MAX_ALIVE - 1).forEach(::release)
         }
@@ -291,7 +334,7 @@ class BrowserTabs @Inject constructor(
             val url = request?.url?.toString() ?: return null
             // A page the user opens is never an ad, whatever its address looks like
             if (request.isForMainFrame) return null
-            if (AdBlocker.shouldBlock(url, tab.url)) return AdBlocker.createEmptyResponse()
+            if (blocksAds(tab.url) && isAd(url, tab.url, request.requestHeaders?.get("Accept"))) return AdBlocker.createEmptyResponse()
             MediaFinder.fromRequest(url)?.let { item -> view?.post { tab.found(item) } }
             return null
         }
@@ -306,13 +349,15 @@ class BrowserTabs @Inject constructor(
         /** Pages that name no colour of their own count on a white one behind their black text. */
         override fun onPageCommitVisible(view: WebView?, url: String?) {
             view?.setBackgroundColor(Color.WHITE)
+            view?.let { hideAds(tab, it) }
             if (tab.desktop) view?.evaluateJavascript(WIDE_PAGE_SCRIPT, null)
         }
 
         override fun onPageFinished(view: WebView?, url: String?) {
             tab.progress = null
             moveTo(view, url)
-            view?.evaluateJavascript(AdBlocker.CLEAN_SCRIPT, null)
+            if (blocksAds(tab.url)) view?.evaluateJavascript(AdBlocker.CLEAN_SCRIPT, null)
+            view?.let { hideAds(tab, it) }
             if (tab.desktop) view?.evaluateJavascript(WIDE_PAGE_SCRIPT, null)
             skipYouTubeAds(view, url)
         }
@@ -321,6 +366,12 @@ class BrowserTabs @Inject constructor(
             super.doUpdateVisitedHistory(view, url, isReload)
             moveTo(view, url)
             skipYouTubeAds(view, url)
+        }
+
+        /** The lists, and a short list of its own for the instant they aren't read yet. */
+        private fun isAd(url: String, page: String, accept: String?): Boolean {
+            val engine = filters.engine ?: return AdBlocker.shouldBlock(url, page)
+            return AdBlocker.isAdNetwork(url) || engine.blocks(url, hostOf(page), requestType(url, accept))
         }
 
         private fun moveTo(view: WebView?, url: String?) {
@@ -334,7 +385,7 @@ class BrowserTabs @Inject constructor(
 
         private fun skipYouTubeAds(view: WebView?, url: String?) {
             val site = shownHost(url.orEmpty()).lowercase()
-            if (site.endsWith("youtube.com") || site == "youtu.be") view?.evaluateJavascript(AdBlocker.getYouTubeAdSkipScript(), null)
+            if (blocksAds(url.orEmpty()) && (site.endsWith("youtube.com") || site == "youtu.be")) view?.evaluateJavascript(AdBlocker.getYouTubeAdSkipScript(), null)
         }
 
         override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
@@ -344,7 +395,11 @@ class BrowserTabs @Inject constructor(
             if (scheme != "http" && scheme != "https") return true
             // Ad networks never get the page, even when a tap meant for the site was hijacked
             val target = request.url.toString()
+            if (!blocksAds(tab.url)) return false
+            val page = hostOf(tab.url)
+            val elsewhere = siteOf(hostOf(target)) != siteOf(page)
             return AdBlocker.isAdNetwork(target) ||
+                elsewhere && filters.engine?.blocks(target, page, FilterEngine.Type.POPUP) == true ||
                 !request.hasGesture() && !request.isRedirect && AdBlocker.shouldBlock(target, tab.url)
         }
 

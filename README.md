@@ -53,3 +53,7 @@ Grab'it is 100% free and open-source. If you find it useful:
 ## License
 
 MIT
+
+## Ad blocking
+
+The browser blocks ads and trackers with [EasyList and EasyPrivacy](https://easylist.to) and Liste FR, refreshed every few days. The lists belong to their authors and keep their own licences (GPLv3 or CC BY-SA), see `app/src/main/assets/filters/NOTICE.txt`.

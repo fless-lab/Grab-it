@@ -1,5 +1,6 @@
 package com.raouf.grabit.ui.browser
 
+import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.material.icons.rounded.StarOutline
 import androidx.compose.material.icons.rounded.Star
@@ -153,6 +154,8 @@ internal fun BrowserBar(
     favorite: Boolean,
     onFavorite: () -> Unit,
     onDownloads: () -> Unit,
+    blocksAds: Boolean,
+    onBlocksAds: () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
     val ink = MaterialTheme.colorScheme.onSurface
@@ -202,6 +205,10 @@ internal fun BrowserBar(
                     entry(
                         str(if (favorite) R.string.remove_from_favorites else R.string.add_to_favorites),
                         if (favorite) Icons.Rounded.Star else Icons.Rounded.StarOutline, action = onFavorite,
+                    )
+                    entry(
+                        str(if (blocksAds) R.string.allow_ads_on_this_site else R.string.block_ads_on_this_site),
+                        Icons.Rounded.Shield, action = onBlocksAds,
                     )
                     entry(str(R.string.share), Icons.Rounded.Share, action = onShare)
                     entry(str(R.string.home), Icons.Rounded.Home) { tab.home = true }

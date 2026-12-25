@@ -169,6 +169,8 @@ dependencies {
     implementation(libs.okhttp)
     // Pairing two phones: drawing the QR code, and reading it with the camera
     implementation(libs.zxing.core)
+    // Running a script before a page's own, for the ads that only that can stop
+    implementation(libs.androidx.webkit)
     implementation(libs.camerax.camera2)
     implementation(libs.camerax.lifecycle)
     implementation(libs.camerax.view)
