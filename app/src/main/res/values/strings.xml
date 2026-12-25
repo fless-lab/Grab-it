@@ -6,6 +6,7 @@
     <string name="about">About</string>
     <string name="add_files">Add files</string>
     <string name="add_to_a_list">Add to a list</string>
+    <string name="add_to_favorites">Add to favorites</string>
     <string name="add_x">Add %1$s</string>
     <string name="added_to_grabit">Added to Grab\'it</string>
     <string name="added_to_x">Added to %1$s</string>
@@ -93,6 +94,7 @@
     <string name="equalizer">Equalizer</string>
     <string name="everything_sites_saved_in_this_browser">Everything sites saved in this browser is erased. Your downloads stay.</string>
     <string name="everything_you_downloaded_is_already_in">Everything you downloaded is already in this list.</string>
+    <string name="favorites">Favorites</string>
     <string name="fewer">Fewer</string>
     <string name="file_moved_or_deleted">File moved or deleted</string>
     <string name="file_size_and_timing">File, size and timing</string>
@@ -235,6 +237,8 @@
     <string name="reading_the_list">Reading the list</string>
     <string name="refresh">Refresh</string>
     <string name="reload">Reload</string>
+    <string name="remove">Remove</string>
+    <string name="remove_from_favorites">Remove from favorites</string>
     <string name="remove_from_the_list">Remove from the list</string>
     <string name="rename">Rename</string>
     <string name="repeat">Repeat</string>
@@ -273,6 +277,7 @@
     <string name="site">Site</string>
     <string name="site_stopped">The site stopped sending the video. Retry in a moment.</string>
     <string name="site_support">Site support</string>
+    <string name="sites">Sites</string>
     <string name="sites_forget_you_when_you_close">Sites forget you when you close the browser or Grab\'it.</string>
     <string name="sites_remember_you_your_history_is">Sites remember you. Your history is never kept.</string>
     <string name="size">Size</string>

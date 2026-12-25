@@ -1,5 +1,9 @@
 package com.raouf.grabit.ui.browser
 
+import androidx.compose.material.icons.rounded.StarOutline
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.ExperimentalFoundationApi
 import com.raouf.grabit.str
 import com.raouf.grabit.R
 import androidx.activity.compose.BackHandler
@@ -145,6 +149,8 @@ internal fun BrowserBar(
     onDesktop: () -> Unit,
     onShare: () -> Unit,
     onClose: () -> Unit,
+    favorite: Boolean,
+    onFavorite: () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
     val ink = MaterialTheme.colorScheme.onSurface
@@ -190,6 +196,10 @@ internal fun BrowserBar(
                     if (progress != null) entry(str(R.string.stop), Icons.Rounded.Close) { tab.web?.stopLoading() }
                     else entry(str(R.string.reload), Icons.Rounded.Refresh) { tab.web?.reload() }
                     entry(if (tab.desktop) str(R.string.mobile_site) else str(R.string.desktop_site), Icons.Rounded.DesktopWindows, action = onDesktop)
+                    entry(
+                        str(if (favorite) R.string.remove_from_favorites else R.string.add_to_favorites),
+                        if (favorite) Icons.Rounded.Star else Icons.Rounded.StarOutline, action = onFavorite,
+                    )
                     entry(str(R.string.share), Icons.Rounded.Share, action = onShare)
                     entry(str(R.string.home), Icons.Rounded.Home) { tab.home = true }
                     entry(str(R.string.close_the_browser), Icons.Rounded.Close, action = onClose)
@@ -314,12 +324,15 @@ internal fun QuickLinksPage(
     onTabs: () -> Unit,
     onSearch: () -> Unit,
     onOpen: (String) -> Unit,
+    favorites: List<Favorite>,
+    onRemoveFavorite: (Favorite) -> Unit,
     staySignedIn: Boolean,
     onStaySignedIn: (Boolean) -> Unit,
     onClearData: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     var confirm by remember { mutableStateOf(false) }
+    var removing by remember { mutableStateOf<Favorite?>(null) }
     LazyVerticalGrid(
         GridCells.Adaptive(96.dp), Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(16.dp, 14.dp, 16.dp, 32.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -340,7 +353,14 @@ internal fun QuickLinksPage(
                 Text(str(R.string.search_or_type_an_address), Modifier.padding(start = 12.dp), style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
             }
         }
-        items(quickLinks) { link -> QuickLinkItem(link) { onOpen(link.url) } }
+        if (favorites.isNotEmpty()) {
+            item(span = { GridItemSpan(maxLineSpan) }) { Heading(str(R.string.favorites)) }
+            items(favorites, key = { it.url }) { kept ->
+                SiteItem(kept.name, kept.iconUrl, onLongClick = { removing = kept }) { onOpen(kept.url) }
+            }
+            item(span = { GridItemSpan(maxLineSpan) }) { Heading(str(R.string.sites)) }
+        }
+        items(quickLinks) { link -> SiteItem(link.name, link.iconUrl) { onOpen(link.url) } }
         item(span = { GridItemSpan(maxLineSpan) }) {
             Column(Modifier.padding(top = 24.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(colors.surface)) {
                 Row(
@@ -363,6 +383,15 @@ internal fun QuickLinksPage(
             }
         }
     }
+    removing?.let { kept ->
+        AlertDialog(
+            onDismissRequest = { removing = null },
+            title = { Text(str(R.string.remove_from_favorites)) },
+            text = { Text(kept.name) },
+            confirmButton = { TextButton({ removing = null; onRemoveFavorite(kept) }) { Text(str(R.string.remove)) } },
+            dismissButton = { TextButton({ removing = null }) { Text(str(R.string.cancel)) } },
+        )
+    }
     if (confirm) AlertDialog(
         onDismissRequest = { confirm = false },
         title = { Text(str(R.string.sign_out_of_every_site)) },
@@ -373,21 +402,31 @@ internal fun QuickLinksPage(
 }
 
 @Composable
-private fun QuickLinkItem(link: QuickLink, onClick: () -> Unit) = Column(
-    Modifier.clip(RoundedCornerShape(16.dp)).clickable(role = Role.Button, onClick = onClick).padding(vertical = 10.dp),
+private fun Heading(text: String) = Text(
+    text, Modifier.padding(top = 8.dp, start = 4.dp).semantics { heading() },
+    style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground,
+)
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun SiteItem(name: String, iconUrl: String, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) = Column(
+    Modifier.clip(RoundedCornerShape(16.dp)).combinedClickable(
+        role = Role.Button, onClick = onClick, onLongClick = onLongClick,
+        onLongClickLabel = onLongClick?.let { str(R.string.remove_from_favorites) },
+    ).padding(vertical = 10.dp),
     horizontalAlignment = Alignment.CenterHorizontally,
 ) {
     Box(Modifier.size(56.dp).clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surface), contentAlignment = Alignment.Center) {
         // Without a network the first letter stands in for the picture
-        Text(link.name.take(1), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        SubcomposeAsyncImage(link.iconUrl, null, Modifier.fillMaxSize(), success = {
+        Text(name.take(1).uppercase(), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        SubcomposeAsyncImage(iconUrl, null, Modifier.fillMaxSize(), success = {
             Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface), contentAlignment = Alignment.Center) {
                 Image(it.painter, null, Modifier.size(30.dp).clip(RoundedCornerShape(8.dp)))
             }
         })
     }
     Text(
-        link.name, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onBackground,
+        name, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onBackground,
         maxLines = 1, overflow = TextOverflow.Ellipsis,
     )
 }

@@ -59,6 +59,7 @@ fun BrowserScreen(
     val activity = context as Activity
     val tabs = viewModel.tabs
     val tab = tabs.current
+    val favorites = viewModel.favorites.collectAsStateWithLifecycle().value
     var opened by rememberSaveable { mutableStateOf(false) }
     var editing by remember { mutableStateOf(false) }
     var overview by remember { mutableStateOf(false) }
@@ -130,6 +131,7 @@ fun BrowserScreen(
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         if (tab.home) QuickLinksPage(
             tabCount = tabs.tabs.size, onTabs = ::showOverview, onSearch = { editing = true }, onOpen = ::navigateTo,
+            favorites = favorites, onRemoveFavorite = { viewModel.toggleFavorite(it.url, it.name) },
             staySignedIn = viewModel.staySignedIn.collectAsStateWithLifecycle().value,
             onStaySignedIn = viewModel::setStaySignedIn, onClearData = tabs::forgetSites,
         )
@@ -156,6 +158,7 @@ fun BrowserScreen(
                     onTabs = ::showOverview, onNewTab = { tabs.open() }, onEdit = { editing = true }, onGrab = ::grab,
                     onDesktop = { tabs.setDesktop(tab, !tab.desktop) }, onShare = { share(tab.url) },
                     onClose = { tabs.closeAll(); onBack() },
+                    favorite = favorites.any { it.url == tab.url }, onFavorite = { viewModel.toggleFavorite(tab.url, tab.title) },
                 )
             }
         }

@@ -5,6 +5,7 @@
     <string name="about">À propos</string>
     <string name="add_files">Ajouter des fichiers</string>
     <string name="add_to_a_list">Ajouter à une liste</string>
+    <string name="add_to_favorites">Ajouter aux favoris</string>
     <string name="add_x">Ajouter %1$s</string>
     <string name="added_to_grabit">Ajouté à Grab\'it</string>
     <string name="added_to_x">Ajouté à %1$s</string>
@@ -92,6 +93,7 @@
     <string name="equalizer">Égaliseur</string>
     <string name="everything_sites_saved_in_this_browser">Tout ce que les sites ont enregistré dans ce navigateur est effacé. Vos téléchargements restent.</string>
     <string name="everything_you_downloaded_is_already_in">Tout ce que vous avez téléchargé est déjà dans cette liste.</string>
+    <string name="favorites">Favoris</string>
     <string name="fewer">Moins</string>
     <string name="file_moved_or_deleted">Fichier déplacé ou supprimé</string>
     <string name="file_size_and_timing">Fichier, taille et décalage</string>
@@ -234,6 +236,8 @@
     <string name="reading_the_list">Lecture de la liste</string>
     <string name="refresh">Actualiser</string>
     <string name="reload">Recharger</string>
+    <string name="remove">Retirer</string>
+    <string name="remove_from_favorites">Retirer des favoris</string>
     <string name="remove_from_the_list">Retirer de la liste</string>
     <string name="rename">Renommer</string>
     <string name="repeat">Répéter</string>
@@ -272,6 +276,7 @@
     <string name="site">Site</string>
     <string name="site_stopped">Le site a cessé d’envoyer la vidéo. Réessayez dans un instant.</string>
     <string name="site_support">Prise en charge des sites</string>
+    <string name="sites">Sites</string>
     <string name="sites_forget_you_when_you_close">Les sites vous oublient quand vous fermez le navigateur ou Grab\'it.</string>
     <string name="sites_remember_you_your_history_is">Les sites se souviennent de vous. Votre historique n’est jamais gardé.</string>
     <string name="size">Taille</string>

@@ -35,6 +35,7 @@ class UserPreferences @Inject constructor(
         val APP_LOCK = booleanPreferencesKey("app_lock")
         val HIDE_FROM_GALLERY = booleanPreferencesKey("hide_from_gallery")
         val STAY_SIGNED_IN = booleanPreferencesKey("stay_signed_in")
+        val FAVORITES = stringPreferencesKey("favorites")
         val SKIPPED_VERSION_TAG = stringPreferencesKey("skipped_version_tag")
         val UPDATE_LATER_VERSION = stringPreferencesKey("update_later_version")
         val UPDATE_LATER_UNTIL = longPreferencesKey("update_later_until")
@@ -194,6 +195,13 @@ class UserPreferences @Inject constructor(
             it.remove(Keys.PENDING_UPDATE_DOWNLOAD_ID)
             it.remove(Keys.PENDING_UPDATE_VERSION)
         }
+    }
+
+    /** Sites kept by the user, as text; chosen on purpose, so they outlive the visit. */
+    val favorites: Flow<String> = context.dataStore.data.map { it[Keys.FAVORITES] ?: "" }
+
+    suspend fun editFavorites(change: (String) -> String) {
+        context.dataStore.edit { it[Keys.FAVORITES] = change(it[Keys.FAVORITES] ?: "") }
     }
 
     /** Browser sign-ins outlive the visit. Off: nothing of a visit is kept. */
