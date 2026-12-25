@@ -1,5 +1,6 @@
 package com.raouf.grabit.ui.player
 
+import androidx.compose.ui.text.style.TextAlign
 import com.raouf.grabit.percentOf
 import com.raouf.grabit.str
 import com.raouf.grabit.R
@@ -279,6 +280,14 @@ internal fun VideoControls(
                 ControlButton(Icons.Rounded.Lock, str(R.string.unlock_the_controls), Modifier.align(Alignment.BottomStart)) { locked = false }
             }
         }
+        // A black or silent film must not look like a fault of the file; the note about sound leaves with the buttons
+        unreadable(ui.tracks)?.let { missing ->
+            if (missing == Unreadable.PICTURE || visible) Text(
+                str(if (missing == Unreadable.PICTURE) R.string.this_phone_cant_show_the_picture else R.string.this_phone_cant_play_the_sound),
+                Modifier.align(Alignment.TopCenter).stableBarsPadding().padding(top = 72.dp, start = 24.dp, end = 24.dp),
+                color = Color.White, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center,
+            )
+        }
         if (ui.buffering && ui.wantsToPlay && !(visible && !locked)) Buffering(Modifier.align(Alignment.Center))
         // Everything that arrived has been watched
         if (ui.buffering && ui.wantsToPlay && limit != null && ui.position > limit - 5_000) Hint(caughtUp(extras.watch))
@@ -286,6 +295,18 @@ internal fun VideoControls(
         (if (fast) "2×" else hint)?.let { Hint(it) }
     }
     Sheets(sheet, extras) { sheet = null }
+}
+
+internal enum class Unreadable { PICTURE, SOUND }
+
+/** What the file holds but this phone has no way to decode. */
+internal fun unreadable(tracks: Tracks): Unreadable? {
+    fun lost(type: Int) = tracks.containsType(type) && !tracks.isTypeSupported(type, true)
+    return when {
+        lost(C.TRACK_TYPE_VIDEO) -> Unreadable.PICTURE
+        lost(C.TRACK_TYPE_AUDIO) -> Unreadable.SOUND
+        else -> null
+    }
 }
 
 private enum class Sheet { SOUND, QUEUE, SUBTITLES }

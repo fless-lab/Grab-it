@@ -315,7 +315,9 @@
     <string name="this_list_is_longer_its_first">This list is longer: its first %1$s are shown.</string>
     <string name="this_one">This one</string>
     <string name="this_page_didnt_open">This page didn’t open</string>
+    <string name="this_phone_cant_play_the_sound">This phone can’t play the sound of this video: it doesn’t know its format.</string>
     <string name="this_phone_cant_play_this_file">This phone can’t play this file.</string>
+    <string name="this_phone_cant_show_the_picture">This phone can’t show the picture of this video: it doesn’t know its format.</string>
     <string name="this_phone_doesnt_allow_boosting_the">This phone doesn’t allow boosting the sound.</string>
     <string name="this_quality_is_no_longer_available">This quality is no longer available. Pick another one.</string>
     <string name="thousands">%1$sK</string>

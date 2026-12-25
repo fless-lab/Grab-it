@@ -314,7 +314,9 @@
     <string name="this_list_is_longer_its_first">Cette liste est plus longue : les %1$s premiers sont affichés.</string>
     <string name="this_one">Celui-ci</string>
     <string name="this_page_didnt_open">Cette page ne s’est pas ouverte</string>
+    <string name="this_phone_cant_play_the_sound">Ce téléphone ne peut pas lire le son de cette vidéo : il ne connaît pas son format.</string>
     <string name="this_phone_cant_play_this_file">Ce téléphone ne peut pas lire ce fichier.</string>
+    <string name="this_phone_cant_show_the_picture">Ce téléphone ne peut pas afficher l’image de cette vidéo : il ne connaît pas son format.</string>
     <string name="this_phone_doesnt_allow_boosting_the">Ce téléphone ne permet pas de renforcer le son.</string>
     <string name="this_quality_is_no_longer_available">Cette qualité n’existe plus. Choisissez-en une autre.</string>
     <string name="thousands">%1$s k</string>
