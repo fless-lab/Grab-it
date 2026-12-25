@@ -44,6 +44,7 @@ class UserPreferences @Inject constructor(
         val HOURS_FROM = intPreferencesKey("hours_from")
         val HOURS_UNTIL = intPreferencesKey("hours_until")
         val SPEED_LIMIT = longPreferencesKey("speed_limit")
+        val TORRENT_UPLOAD = longPreferencesKey("torrent_upload")
         val MAX_QUALITY = booleanPreferencesKey("max_quality")
         val YTDLP_CHANNEL = stringPreferencesKey("ytdlp_channel")
         val LAST_ENGINE_UPDATE = longPreferencesKey("last_engine_update")
@@ -73,6 +74,8 @@ class UserPreferences @Inject constructor(
     /** Kept while [hoursOn] is off. */
     val hours: Flow<DownloadHours> = context.dataStore.data.map { DownloadHours(it[Keys.HOURS_FROM] ?: (23 * 60), it[Keys.HOURS_UNTIL] ?: (7 * 60)) }
     /** Bytes per second, 0 for no limit. */
+    /** What torrents may send to others, in bytes per second; 0 for no limit. */
+    val torrentUpload: Flow<Long> = context.dataStore.data.map { it[Keys.TORRENT_UPLOAD] ?: (500L shl 10) }
     val speedLimit: Flow<Long> = context.dataStore.data.map { it[Keys.SPEED_LIMIT] ?: 0L }
 
     suspend fun setChargingOnly(enabled: Boolean) {
@@ -85,6 +88,10 @@ class UserPreferences @Inject constructor(
 
     suspend fun setHours(hours: DownloadHours) {
         context.dataStore.edit { it[Keys.HOURS_FROM] = hours.from; it[Keys.HOURS_UNTIL] = hours.until }
+    }
+
+    suspend fun setTorrentUpload(bytesPerSecond: Long) {
+        context.dataStore.edit { it[Keys.TORRENT_UPLOAD] = bytesPerSecond }
     }
 
     suspend fun setSpeedLimit(bytesPerSecond: Long) {

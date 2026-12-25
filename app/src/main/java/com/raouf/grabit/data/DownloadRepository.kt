@@ -1,5 +1,7 @@
 package com.raouf.grabit.data
 
+import com.raouf.grabit.engine.torrent.torrentKey
+import com.raouf.grabit.engine.torrent.TorrentEngine
 import kotlinx.coroutines.async
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.CoroutineScope
@@ -35,6 +37,7 @@ class DownloadRepository @Inject constructor(
     private val notifications: EngineNotifications,
     private val files: FileAccess,
     private val logs: DownloadLogStore,
+    private val torrents: TorrentEngine,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
@@ -100,6 +103,7 @@ class DownloadRepository @Inject constructor(
             logs.delete(id)
         } else {
             engine.cancel(id)
+            if (torrentKey(row.url) != null) torrents.tidy(dao.getAll().filter { it.status != DownloadStatus.COMPLETED.name }.mapNotNull { torrentKey(it.url) }.toSet())
         }
     }
 

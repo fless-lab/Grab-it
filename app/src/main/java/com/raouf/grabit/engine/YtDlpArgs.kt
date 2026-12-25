@@ -9,6 +9,15 @@ object Formats {
     const val AUDIO = "ba/b"
     /** A file fetched as it is, without looking for a video in it. */
     const val FILE = "file"
+    private const val TORRENT = "torrent:"
+    fun torrent(index: Int) = "$TORRENT$index"
+
+    /** The number of the file wanted from a torrent. */
+    fun torrentFile(formatId: String): Int? = if (formatId.startsWith(TORRENT)) formatId.removePrefix(TORRENT).toIntOrNull() else null
+
+    /** Kept as it is, whatever its kind. */
+    fun isFile(formatId: String) = formatId == FILE || torrentFile(formatId) != null
+
     /** Names kept with a download; [com.raouf.grabit.ui.qualityName] shows them. */
     const val BEST = "Best"
     const val MP3 = "Audio MP3"

@@ -76,6 +76,7 @@ fun PreviewScreen(
     onDownloadStarted: () -> Unit = onBack,
     onOpenInBrowser: (String) -> Unit = {},
     onOpenList: (String) -> Unit = {},
+    onOpenTorrent: (String) -> Unit = {},
     viewModel: PreviewViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -188,6 +189,11 @@ fun PreviewScreen(
 
             state.info != null -> {
                 val info = state.info!!
+                // Its address didn't say so
+                if (info.formats.firstOrNull()?.let { it.formatId == Formats.FILE && it.ext == "torrent" } == true) {
+                    LaunchedEffect(Unit) { onOpenTorrent(info.url) }
+                    return@Column
+                }
                 Column(
                     modifier = Modifier
                         .fillMaxSize()

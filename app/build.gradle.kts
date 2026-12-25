@@ -79,6 +79,14 @@ android {
 
     sourceSets["androidTest"].assets.srcDir("$projectDir/schemas")
 
+    // A lighter app for each kind of phone, next to the one for all: ./gradlew :app:assembleRelease -PperPhone
+    splits.abi {
+        isEnable = providers.gradleProperty("perPhone").isPresent
+        reset()
+        include("arm64-v8a", "armeabi-v7a", "x86_64")
+        isUniversalApk = true
+    }
+
     buildFeatures {
         compose = true
         buildConfig = true
@@ -158,6 +166,13 @@ dependencies {
     // Gson
     implementation(libs.gson)
     implementation(libs.okhttp)
+
+    // Torrents
+    implementation(libs.libtorrent4j)
+    implementation(libs.libtorrent4j.arm64)
+    implementation(libs.libtorrent4j.arm)
+    implementation(libs.libtorrent4j.x64)
+    testImplementation(libs.libtorrent4j.linux)
 
     // Testing
     testImplementation(libs.junit)

@@ -44,7 +44,7 @@ data class PlaylistEntry(
     val duration: Long?,
 )
 
-private val link = Regex("https?://\\S+", RegexOption.IGNORE_CASE)
+private val link = Regex("https?://\\S+|magnet:\\?\\S+", RegexOption.IGNORE_CASE)
 private val bareLink = Regex("(www\\.\\S+\\.\\S+|[\\w-]+(\\.[\\w-]+)+/\\S*)", RegexOption.IGNORE_CASE)
 
 /** The address inside a typed or pasted text, or null when it is words to search for. */

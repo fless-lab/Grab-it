@@ -1,5 +1,11 @@
 package com.raouf.grabit.di
 
+import kotlinx.coroutines.flow.first
+import java.io.File
+import javax.inject.Singleton
+import com.raouf.grabit.data.prefs.UserPreferences
+import com.raouf.grabit.engine.torrent.TorrentEngine
+import com.raouf.grabit.engine.torrent.TorrentBackend
 import com.raouf.grabit.engine.direct.DirectBackend
 import com.raouf.grabit.engine.BootId
 import android.content.Context
@@ -53,7 +59,12 @@ interface EngineModule {
     companion object {
         /** Tried in order; the media backend accepts any web link, so it stays last. */
         @Provides
-        fun backends(direct: DirectBackend, media: MediaBackend): List<DownloadBackend> = listOf(direct, media)
+        fun backends(torrent: TorrentBackend, direct: DirectBackend, media: MediaBackend): List<DownloadBackend> = listOf(torrent, direct, media)
+
+        @Provides
+        @Singleton
+        fun torrents(@ApplicationContext ctx: Context, boot: BootId, prefs: UserPreferences): TorrentEngine =
+            TorrentEngine(File(ctx.getExternalFilesDir(null) ?: ctx.filesDir, "torrents"), boot, { prefs.torrentUpload.first() })
 
         @Provides
         fun clock(): Clock = Clock { System.currentTimeMillis() }

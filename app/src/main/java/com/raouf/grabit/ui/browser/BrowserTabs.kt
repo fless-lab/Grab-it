@@ -337,6 +337,7 @@ class BrowserTabs @Inject constructor(
         override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
             val scheme = request?.url?.scheme?.lowercase() ?: return false
             // Links that open other apps (snssdk, intent, market...) stay out
+            if (scheme == "magnet" && tab === current && request.hasGesture()) host?.onFile(request.url.toString())
             if (scheme != "http" && scheme != "https") return true
             // Ad networks never get the page, even when a tap meant for the site was hijacked
             val target = request.url.toString()

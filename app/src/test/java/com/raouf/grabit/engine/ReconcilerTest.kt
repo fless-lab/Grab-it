@@ -1,5 +1,6 @@
 package com.raouf.grabit.engine
 
+import com.raouf.grabit.engine.torrent.TorrentEngine
 import android.app.Application
 import android.content.Context
 import androidx.room.Room
@@ -39,7 +40,7 @@ class ReconcilerTest {
     }
     private val engine =
         DownloadEngine(dao, emptyList(), finalizer, logs, FakeSettings(), FakeConnectivity(), { 0 }, { Long.MAX_VALUE / 4 }, {}, PartialGuard({ "1" }), ctx)
-    private val reconciler = Reconciler(dao, engine, access, logs, ctx)
+    private val reconciler = Reconciler(dao, engine, access, logs, TorrentEngine(File(ctx.cacheDir, "torrents"), { "1" }), ctx)
 
     @After
     fun close() = db.close()

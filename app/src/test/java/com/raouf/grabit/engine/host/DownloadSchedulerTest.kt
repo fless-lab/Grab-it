@@ -1,5 +1,6 @@
 package com.raouf.grabit.engine.host
 
+import com.raouf.grabit.engine.torrent.TorrentEngine
 import com.raouf.grabit.Words
 import android.app.Application
 import android.app.job.JobInfo
@@ -72,7 +73,7 @@ class DownloadSchedulerTest {
         dao, listOf(backend), finalizer, logs, settings, net, { 0 }, { Long.MAX_VALUE / 4 }, notifications, PartialGuard({ "1" }), ctx,
     )
     private val host = EngineHost(
-        EngineGate(FakeUpdater(), settings) { 0 }, Reconciler(dao, engine, AndroidFileAccess(ctx), logs, ctx),
+        EngineGate(FakeUpdater(), settings) { 0 }, Reconciler(dao, engine, AndroidFileAccess(ctx), logs, TorrentEngine(File(ctx.cacheDir, "torrents"), { "1" }), ctx),
         engine, dao, net, notifications,
     )
     private val scheduler = DownloadScheduler(ctx, dao, engine, host, settings, notifications, net)

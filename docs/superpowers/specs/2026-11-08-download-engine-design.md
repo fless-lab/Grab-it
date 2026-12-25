@@ -330,6 +330,12 @@ interface de moteur commune (préparer, télécharger, arrêter, reprendre). Tro
    dans `Files`, filtre « Autres ». *Pas fait : miroirs.*
 3. **Torrent** : libtorrent ; magnets et `.torrent`, choix des fichiers, DHT/PEX/trackers/UPnP, téléchargement
    séquentiel pour lire pendant le téléchargement, limites d'envoi et de partage réglables.
+   *Fait le 2026-12-25* (`engine/torrent/`, libtorrent4j 2.1.0-39) : un téléchargement par fichier choisi, rassemblés
+   sous le nom du torrent ; le moteur ne tourne que s'il y a un torrent en cours ; ordre réglé par priorités (la suite
+   immédiate, la fin du fichier, puis le reste) pour regarder pendant l'arrivée ; envoi limité (500 Ko/s par défaut).
+   Écriture « posix » obligatoire : l'autre mode détourne les signaux dont la machine virtuelle a besoin. Après une
+   interruption, tout est relu avant d'être livré. Pas de partage après la fin (le fichier est rangé ailleurs).
+   *Pas vérifié : un vrai torrent d'internet, le réseau de développement les bloque.*
 
 **Éditions.** Une base de code, deux variantes : Full (hors Play Store, tout inclus) et Play (sans yt-dlp, sans mise à
 jour intégrée, sans blocage global). Aucune fonction cachée ou déblocable dans l'édition Play. Relire les règles Google

@@ -1,5 +1,7 @@
 package com.raouf.grabit.ui.navigation
 
+import com.raouf.grabit.ui.torrent.TorrentScreen
+import com.raouf.grabit.engine.torrent.isTorrentLink
 import com.raouf.grabit.str
 import com.raouf.grabit.R
 import android.net.Uri
@@ -44,6 +46,7 @@ object Routes {
     const val PREVIEW = "preview/{url}?referer={referer}&title={title}"
     const val PLAYLIST = "playlist/{url}"
     const val PLAYLIST_DETAIL = "playlist_detail/{playlistId}"
+    const val TORRENT = "torrent/{url}"
     const val BROWSER = "browser?url={url}"
     const val SEARCH = "search/{words}"
     const val LIST = "list/{listId}"
@@ -70,7 +73,13 @@ object Routes {
         "playlist_detail/${Uri.encode(playlistId)}"
 
     /** Route to the right screen based on URL type */
-    fun forUrl(url: String): String = if (isPlaylistUrl(url)) playlist(url) else preview(url)
+    fun forUrl(url: String): String = when {
+        isTorrentLink(url) -> torrent(url)
+        isPlaylistUrl(url) -> playlist(url)
+        else -> preview(url)
+    }
+
+    fun torrent(url: String): String = "torrent/${Uri.encode(url)}"
 }
 
 @Composable
@@ -166,6 +175,7 @@ fun GrabitNavGraph(
         ) {
             PreviewScreen(
                 onOpenInBrowser = { url -> navController.navigate(Routes.browser(url)) },
+                onOpenTorrent = { url -> navController.navigate(Routes.torrent(url)) { popUpTo(Routes.PREVIEW) { inclusive = true } } },
                 onOpenList = { url -> navController.navigate(Routes.playlist(url)) },
                 onBack = { navController.popBackStack() },
                 onDownloadStarted = {
@@ -173,6 +183,13 @@ fun GrabitNavGraph(
                         popUpTo(Routes.HOME) { inclusive = true }
                     }
                 },
+            )
+        }
+
+        composable(Routes.TORRENT, arguments = listOf(navArgument("url") { type = NavType.StringType })) {
+            TorrentScreen(
+                onBack = { navController.popBackStack() },
+                onDownloadStarted = { navController.navigate(Routes.HOME) { popUpTo(Routes.HOME) { inclusive = true } } },
             )
         }
 
@@ -203,7 +220,7 @@ fun GrabitNavGraph(
         ) { entry ->
             BrowserScreen(
                 initialUrl = entry.arguments?.getString("url"),
-                onDownloadMedia = { media, page, title -> navController.navigate(Routes.media(media, page, title)) },
+                onDownloadMedia = { media, page, title -> navController.navigate(if (isTorrentLink(media)) Routes.torrent(media) else Routes.media(media, page, title)) },
                 onBack = { navController.popBackStack() },
                 onHome = { browserHome = it },
                 onDownloadUrl = { url ->
@@ -213,7 +230,7 @@ fun GrabitNavGraph(
         }
 
         composable(Routes.SEARCH, arguments = listOf(navArgument("words") { type = NavType.StringType })) {
-            SearchScreen(onBack = { navController.popBackStack() }, onOpen = { navController.navigate(Routes.preview(it)) })
+            SearchScreen(onBack = { navController.popBackStack() }, onOpen = { navController.navigate(Routes.forUrl(it)) })
         }
 
         composable(Routes.LIST, arguments = listOf(navArgument("listId") { type = NavType.LongType })) {

@@ -61,3 +61,6 @@
 
 # Keep entire app package (prevent reflection/init surprises)
 -keep class com.raouf.grabit.** { *; }
+
+# Torrents (called from native code)
+-keep class org.libtorrent4j.swig.** { *; }

@@ -19,6 +19,8 @@ object ErrorClassifier {
             "connection reset", "connection refused", "connection aborted",
             "network is unreachable", "no route to host", "remote end closed connection",
         ),
+        ErrorKind.TORRENTS_BLOCKED to listOf("network blocks torrents"),
+        ErrorKind.NO_SOURCES to listOf("nobody shares this torrent"),
         ErrorKind.BOT_CHECK to listOf("not a bot"),
         ErrorKind.GEO to listOf(
             "available in your country", "geo restricted", "geo-restricted", "available in your location",
@@ -50,6 +52,7 @@ object ErrorClassifier {
 
 object ErrorPolicy {
 
+    private const val SOURCE_TRIES = 24
     private val expiredDelays = listOf(5_000L, 30_000L, 120_000L)
     private val unknownDelays = listOf(5_000L, 30_000L)
 
@@ -63,6 +66,8 @@ object ErrorPolicy {
             if (attempt <= 1) RetryDecision.RetryAfterEngineUpdate else RetryDecision.Fail
         ErrorKind.FORMAT_UNAVAILABLE ->
             if (attempt <= 1) RetryDecision.RetryAfter(0, fallbackFormat = Formats.COMPAT_DEFAULT) else RetryDecision.Fail
+        // Whoever has it may come back in the evening
+        ErrorKind.NO_SOURCES, ErrorKind.TORRENTS_BLOCKED -> if (attempt <= SOURCE_TRIES) RetryDecision.RetryAfter(300_000) else RetryDecision.Fail
         ErrorKind.LOGIN_REQUIRED, ErrorKind.GEO -> RetryDecision.Fail
     }
 

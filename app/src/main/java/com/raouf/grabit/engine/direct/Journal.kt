@@ -70,6 +70,17 @@ internal class Journal(private val target: File, private val boot: BootId) {
     companion object {
         private const val NAME = ".pieces"
 
+        /** For a file somebody else writes: only [done] can be read of it. */
+        fun publish(target: File, done: List<Span>) {
+            try {
+                val temp = File(target.parentFile, "$NAME.tmp")
+                temp.writeText(Gson().toJson(Note("", null, null, done, emptyList())))
+                temp.renameTo(File(target.parentFile, NAME))
+            } catch (_: IOException) {
+                // Only used to play before the end
+            }
+        }
+
         /** The bytes of [target] that are there, in order; null when it is written from start to end. */
         fun doneOf(target: File): List<Span>? = try {
             File(target.parentFile, NAME).takeIf { it.isFile }?.readText()?.let { Gson().fromJson(it, Note::class.java) }?.done

@@ -58,6 +58,20 @@ class DirectBackend @Inject constructor(
         return found?.takeUnless { it.remote.bytes == null && (it.remote.isVideo || it.remote.isAudio) }
     }
 
+    /** The content of a small file. */
+    suspend fun read(url: String): ByteArray {
+        val found = find(url, null) ?: throw IOException("Unsupported URL: a page")
+        val target = File.createTempFile("small", ".tmp")
+        try {
+            val session = found.session
+            if ((found.remote.bytes ?: 0) > SMALL_BYTES) throw IOException("Unsupported URL: too big")
+            downloads.fetch(found.remote, callerOf(session?.cookiesPath, session?.userAgent, null), target, 0) {}
+            return target.readBytes()
+        } finally {
+            target.delete()
+        }
+    }
+
     /** A bare link says nothing about what it leads to: the server is asked. */
     override suspend fun accepts(item: DownloadEntity): Boolean {
         if (item.formatId == Formats.FILE) return true
@@ -138,6 +152,7 @@ class DirectBackend @Inject constructor(
 
     companion object {
         private const val NO_EXTENSION = "bin"
+        private const val SMALL_BYTES = 32L shl 20
 
         /** What to send to [url] from a file in the format yt-dlp reads. */
         internal fun cookiesFor(file: File, url: String): String? {

@@ -40,14 +40,14 @@ data class Download(
     /** Files kept as they are have their extension for a quality. */
     val kind: FileKind get() = when {
         isAudioOnly -> FileKind.AUDIO
-        formatId == Formats.FILE -> FileKind.of(quality)
+        Formats.isFile(formatId) -> FileKind.of(quality)
         else -> FileKind.VIDEO
     }
 
     /** The site's own picture, or the file itself once it is here: a frame is then taken from it. */
     val picture: String? get() = thumbnail ?: filePath?.takeIf { (kind == FileKind.VIDEO || kind == FileKind.IMAGE) && !fileMissing && status == DownloadStatus.COMPLETED }
 
-    val siteName: String get() = if (source != VideoSource.OTHER) source.displayName else siteNameOf(url)
+    val siteName: String get() = if (source != VideoSource.OTHER) source.displayName else if (Formats.torrentFile(formatId) != null) str(R.string.torrent) else siteNameOf(url)
 }
 
 /** "https://www.arte.tv/fr/x" is "arte.tv". */

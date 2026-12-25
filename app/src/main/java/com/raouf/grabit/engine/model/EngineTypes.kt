@@ -17,7 +17,7 @@ data class DownloadHours(val from: Int, val until: Int) {
 
 enum class ErrorKind {
     NETWORK, EXPIRED, BOT_CHECK, LOGIN_REQUIRED, GEO, UNSUPPORTED, NOT_FOUND,
-    FORMAT_UNAVAILABLE, STORAGE, ENGINE, UNKNOWN
+    FORMAT_UNAVAILABLE, NO_SOURCES, TORRENTS_BLOCKED, STORAGE, ENGINE, UNKNOWN
 }
 
 sealed interface RetryDecision {

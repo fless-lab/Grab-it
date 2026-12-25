@@ -13,6 +13,7 @@
     <string name="all">All</string>
     <string name="allow">Allow</string>
     <string name="allowed">Allowed</string>
+    <string name="already_in_your_downloads">already in your downloads</string>
     <string name="already_on_this_phone">Already on this phone</string>
     <string name="already_up_to_date">Already up to date</string>
     <string name="also_delete_from_this_phone">"  Also delete from this phone"</string>
@@ -80,6 +81,7 @@
     <string name="download_subtitles">Download subtitles</string>
     <string name="download_the_video">Download the video</string>
     <string name="download_when_im_back_online">Download when I’m back online</string>
+    <string name="download_x">Download %1$s</string>
     <string name="downloading_update">Downloading update...</string>
     <string name="downloading_vx">Downloading v%1$s...</string>
     <string name="downloading_x">Downloading, %1$s%%</string>
@@ -140,6 +142,7 @@
     <string name="log">Log</string>
     <string name="look">Look</string>
     <string name="looking_at_the_page">Looking at the page</string>
+    <string name="looking_for_its_sources">Asking those who share it what it holds. This can take a minute.</string>
     <string name="media_audio">%1$s audio</string>
     <string name="media_stream">Stream</string>
     <string name="media_video">%1$s video</string>
@@ -155,6 +158,7 @@
     <string name="music">Music</string>
     <string name="name">Name</string>
     <string name="name_and_count">%1$s (%2$s)</string>
+    <string name="network_blocks_torrents">This network seems to block torrents. Try another Wi-Fi or mobile data.</string>
     <string name="never">Never</string>
     <string name="new_list">New list</string>
     <string name="new_tab">New tab</string>
@@ -170,6 +174,7 @@
     <string name="no_music_yet">No music yet.</string>
     <string name="no_other_file_yet">No other file yet</string>
     <string name="no_videos_yet">No videos yet.</string>
+    <string name="nobody_shares_this_torrent">Nobody is sharing this torrent right now. Try again later.</string>
     <string name="none_of_your_downloads_matches_x">None of your downloads matches “%1$s”.</string>
     <string name="not_downloaded_yet">Not downloaded yet</string>
     <string name="not_enough_free_space_on_this">Not enough free space on this phone</string>
@@ -197,6 +202,7 @@
     <string name="or_open_a_site_here_and">Or open a site here, and pick the video on the page.</string>
     <string name="other_files">Others</string>
     <string name="other_site">Other site</string>
+    <string name="others_see_your_address">During a torrent, those who share it can see your internet address, and you send them pieces too.</string>
     <string name="paste">Paste</string>
     <string name="paste_a_link_or_search">Paste a link or search</string>
     <string name="pause">Pause</string>
@@ -317,6 +323,9 @@
     <string name="timing">Timing</string>
     <string name="title_x">Title %1$s</string>
     <string name="to_x">To %1$s</string>
+    <string name="torrent">Torrent</string>
+    <string name="torrent_upload">Sending during torrents</string>
+    <string name="torrent_upload_note">Sending pieces to others brings more speed in return</string>
     <string name="try_again">Try again</string>
     <string name="trying_again_shortly">Trying again shortly</string>
     <string name="unlock">Unlock</string>

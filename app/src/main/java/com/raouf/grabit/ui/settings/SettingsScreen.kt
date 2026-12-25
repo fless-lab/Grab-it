@@ -122,6 +122,10 @@ fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
                 str(R.string.speed_limit), str(R.string.speed_limit_note), viewModel.speedLimits, viewModel.speedLimit.collectAsStateWithLifecycle().value,
                 { if (it == 0L) str(R.string.no_limit) else str(R.string.per_second, roundSize(it)) }, viewModel::setSpeedLimit,
             )
+            Choice(
+                str(R.string.torrent_upload), str(R.string.torrent_upload_note), viewModel.torrentUploads, viewModel.torrentUpload.collectAsStateWithLifecycle().value,
+                { if (it == 0L) str(R.string.no_limit) else str(R.string.per_second, roundSize(it)) }, viewModel::setTorrentUpload,
+            )
             val together by viewModel.maxConcurrent.collectAsStateWithLifecycle()
             Line(str(R.string.at_the_same_time), str(R.string.the_others_wait_for_their_turn)) {
                 IconButton({ viewModel.setMaxConcurrent(together - 1) }, enabled = together > 1) { Icon(Icons.Rounded.Remove, str(R.string.fewer)) }

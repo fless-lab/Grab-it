@@ -9,7 +9,11 @@ import java.io.IOException
  * What a download in progress is made of, in the order it is fetched. Left next to the partial files, so that they can
  * be played before the end.
  */
-data class PartNote(val durationMs: Long?, val parts: List<Part>) {
+data class PartNote(
+    val durationMs: Long?, val parts: List<Part>,
+    /** Where the files grow, when it isn't next to this note. */
+    val folder: String? = null,
+) {
 
     data class Part(val format: String, val ext: String, val bytes: Long?)
 
@@ -24,7 +28,8 @@ data class PartNote(val durationMs: Long?, val parts: List<Part>) {
     }
 
     /** The files on disk in the order of [parts]; null when one of them hasn't started. */
-    fun files(dir: File): List<File>? {
+    fun files(noteDir: File): List<File>? {
+        val dir = folder?.let(::File) ?: noteDir
         val present = dir.listFiles().orEmpty().filter {
             !it.name.startsWith(".") && FRAGMENT !in it.name && ".temp." !in it.name && it.name.removeSuffix(PART).substringAfterLast('.') !in OTHERS
         }

@@ -1,5 +1,6 @@
 package com.raouf.grabit.data.updater
 
+import android.os.Build
 import com.raouf.grabit.str
 import com.raouf.grabit.R
 import android.content.Context
@@ -80,7 +81,7 @@ class AppUpdateChecker @Inject constructor(
             }
 
             // Find APK asset
-            val apkAsset = release.assets.firstOrNull { it.name.endsWith(".apk") }
+            val apkAsset = apkFor(Build.SUPPORTED_ABIS.toList(), release.assets.map { it.name })?.let { name -> release.assets.first { it.name == name } }
             if (apkAsset == null) {
                 Log.w(TAG, "No APK found in release assets")
                 return@withContext null
@@ -117,4 +118,12 @@ class AppUpdateChecker @Inject constructor(
         }
         return false
     }
+}
+
+private val abis = listOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86")
+
+/** The app made for this phone among the files of a release, or the one for all phones. */
+internal fun apkFor(supported: List<String>, names: List<String>): String? {
+    val apks = names.filter { it.endsWith(".apk", ignoreCase = true) }
+    return supported.firstNotNullOfOrNull { abi -> apks.find { "-$abi-" in it } } ?: apks.find { name -> abis.none { "-$it-" in name } }
 }

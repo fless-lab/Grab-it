@@ -12,6 +12,7 @@
     <string name="all">Tout</string>
     <string name="allow">Autoriser</string>
     <string name="allowed">Autorisé</string>
+    <string name="already_in_your_downloads">déjà dans vos téléchargements</string>
     <string name="already_on_this_phone">Déjà sur ce téléphone</string>
     <string name="already_up_to_date">Déjà à jour</string>
     <string name="also_delete_from_this_phone">"  Supprimer aussi du téléphone"</string>
@@ -79,6 +80,7 @@
     <string name="download_subtitles">Télécharger les sous-titres</string>
     <string name="download_the_video">Télécharger la vidéo</string>
     <string name="download_when_im_back_online">Télécharger au retour du réseau</string>
+    <string name="download_x">Télécharger %1$s</string>
     <string name="downloading_update">Téléchargement de la mise à jour…</string>
     <string name="downloading_vx">Téléchargement de la v%1$s…</string>
     <string name="downloading_x">Téléchargement, %1$s %%</string>
@@ -139,6 +141,7 @@
     <string name="log">Journal</string>
     <string name="look">Apparence</string>
     <string name="looking_at_the_page">Lecture de la page</string>
+    <string name="looking_for_its_sources">Je demande à ceux qui le partagent ce qu’il contient. Cela peut prendre une minute.</string>
     <string name="media_audio">Audio %1$s</string>
     <string name="media_stream">Flux</string>
     <string name="media_video">Vidéo %1$s</string>
@@ -154,6 +157,7 @@
     <string name="music">Musique</string>
     <string name="name">Nom</string>
     <string name="name_and_count">%1$s (%2$s)</string>
+    <string name="network_blocks_torrents">Ce réseau semble bloquer les torrents. Essayez un autre Wi-Fi ou les données mobiles.</string>
     <string name="never">Jamais</string>
     <string name="new_list">Nouvelle liste</string>
     <string name="new_tab">Nouvel onglet</string>
@@ -169,6 +173,7 @@
     <string name="no_music_yet">Pas encore de musique.</string>
     <string name="no_other_file_yet">Aucun autre fichier pour l’instant</string>
     <string name="no_videos_yet">Pas encore de vidéos.</string>
+    <string name="nobody_shares_this_torrent">Personne ne partage ce torrent en ce moment. Réessayez plus tard.</string>
     <string name="none_of_your_downloads_matches_x">Aucun téléchargement ne correspond à « %1$s ».</string>
     <string name="not_downloaded_yet">Pas encore téléchargé</string>
     <string name="not_enough_free_space_on_this">Pas assez d’espace libre sur ce téléphone</string>
@@ -196,6 +201,7 @@
     <string name="or_open_a_site_here_and">Ou ouvrez un site ici, et choisissez la vidéo sur la page.</string>
     <string name="other_files">Autres</string>
     <string name="other_site">Autre site</string>
+    <string name="others_see_your_address">Pendant un torrent, ceux qui le partagent voient votre adresse internet, et vous leur envoyez aussi des morceaux.</string>
     <string name="paste">Coller</string>
     <string name="paste_a_link_or_search">Collez un lien ou cherchez</string>
     <string name="pause">Pause</string>
@@ -316,6 +322,9 @@
     <string name="timing">Décalage</string>
     <string name="title_x">Titre %1$s</string>
     <string name="to_x">À %1$s</string>
+    <string name="torrent">Torrent</string>
+    <string name="torrent_upload">Envoi pendant les torrents</string>
+    <string name="torrent_upload_note">Envoyer des morceaux aux autres fait gagner de la vitesse</string>
     <string name="try_again">Réessayer</string>
     <string name="trying_again_shortly">Nouvel essai dans un instant</string>
     <string name="unlock">Déverrouiller</string>

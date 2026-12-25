@@ -17,6 +17,8 @@ fun errorMessage(kind: String?): String = when (ErrorKind.entries.firstOrNull { 
     ErrorKind.UNSUPPORTED -> str(R.string.this_link_isnt_supported)
     ErrorKind.NOT_FOUND -> str(R.string.this_content_no_longer_exists)
     ErrorKind.FORMAT_UNAVAILABLE -> str(R.string.this_quality_is_no_longer_available)
+    ErrorKind.NO_SOURCES -> str(R.string.nobody_shares_this_torrent)
+    ErrorKind.TORRENTS_BLOCKED -> str(R.string.network_blocks_torrents)
     ErrorKind.STORAGE ->
         if (Build.VERSION.SDK_INT in 1..Build.VERSION_CODES.P) {
             str(R.string.couldnt_save_the_file_check_your)

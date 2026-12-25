@@ -90,6 +90,10 @@ class SettingsViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
     val hours = prefs.hours
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), DownloadHours(23 * 60, 7 * 60))
+    val torrentUpload = prefs.torrentUpload
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 500L shl 10)
+    val torrentUploads = listOf(50L shl 10, 100L shl 10, 500L shl 10, 2L shl 20, 0L)
+
     val speedLimit = prefs.speedLimit
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0L)
 
@@ -106,6 +110,10 @@ class SettingsViewModel @Inject constructor(
             prefs.change()
             scheduler.onRulesChanged()
         }
+    }
+
+    fun setTorrentUpload(bytesPerSecond: Long) {
+        viewModelScope.launch { prefs.setTorrentUpload(bytesPerSecond) }
     }
 
     fun setSpeedLimit(bytesPerSecond: Long) {

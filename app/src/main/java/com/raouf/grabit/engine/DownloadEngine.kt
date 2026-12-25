@@ -493,12 +493,14 @@ class DownloadEngine @Inject constructor(
 
     // The merged file exists next to its source streams for a while, so the full size is needed on top of what remains.
     // What the other running downloads still have to write is not free either.
-    private fun hasRoom(id: Long, total: Long?): Boolean {
+    private suspend fun hasRoom(id: Long, total: Long?): Boolean {
         val reserved = _progress.value.values.filter { it.id != id }
             .sumOf { ((it.totalBytes ?: 0L) - it.downloadedBytes).coerceAtLeast(0) }
         val available = freeSpace.bytes() - reserved
         if (total == null) return available >= MIN_FREE_BYTES
-        val present = workDir(id).walkTopDown().filter { it.isFile }.sumOf { it.length() }
+        val row = dao.getById(id)
+        val present = if (row != null && Formats.torrentFile(row.formatId) != null) row.downloadedBytes // They grow in their own folder
+        else workDir(id).walkTopDown().filter { it.isFile }.sumOf { it.length() }
         return available >= (total - present).coerceAtLeast(0) + total
     }
 

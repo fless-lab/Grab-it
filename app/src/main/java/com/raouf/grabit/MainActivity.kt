@@ -1,5 +1,8 @@
 package com.raouf.grabit
 
+import com.raouf.grabit.engine.torrent.isMagnet
+import com.raouf.grabit.engine.torrent.isTorrentLink
+import com.raouf.grabit.domain.model.linkIn
 import com.raouf.grabit.ui.theme.ThemeMode
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
@@ -364,8 +367,7 @@ class MainActivity : FragmentActivity() {
                 if (intent.type == "text/plain") {
                     val text = intent.getStringExtra(Intent.EXTRA_TEXT)
                     if (text != null) {
-                        val urlPattern = Regex("https?://\\S+")
-                        urlPattern.find(text)?.value ?: text
+                        if (text.startsWith("content://")) text else linkIn(text) ?: text
                     } else null
                 } else null
             }
@@ -374,7 +376,7 @@ class MainActivity : FragmentActivity() {
                 val deepUrl = intent.data?.toString()
                 if (!deepUrl.isNullOrBlank()) {
                     lifecycleScope.launch {
-                        if (prefs.quickMode.first() && !isPlaylistUrl(deepUrl)) {
+                        if (prefs.quickMode.first() && !isPlaylistUrl(deepUrl) && !isTorrentLink(deepUrl)) {
                             repository.enqueueLink(deepUrl)
                             Toast.makeText(this@MainActivity, str(R.string.added_to_your_downloads), Toast.LENGTH_SHORT).show()
                         } else {
@@ -403,13 +405,11 @@ class MainActivity : FragmentActivity() {
             val text = clip.getItemAt(0).text?.toString() ?: return@launch
             if (text == lastClipboardText) return@launch
 
-            val urlPattern = Regex("https?://\\S+")
-            val match = urlPattern.find(text) ?: return@launch
-            val url = match.value
+            val url = linkIn(text) ?: return@launch
 
             val videoHosts = listOf("youtube.com", "youtu.be", "facebook.com", "fb.watch",
                 "instagram.com", "tiktok.com", "twitter.com", "x.com", "linkedin.com")
-            if (videoHosts.none { it in url.lowercase() }) return@launch
+            if (!isMagnet(url) && videoHosts.none { it in url.lowercase() }) return@launch
 
             lastClipboardText = text
             clipboardUrl = url
