@@ -209,7 +209,7 @@ fun GrabitNavGraph(
 
         composable(Routes.LIST, arguments = listOf(navArgument("listId") { type = NavType.LongType })) {
             val context = LocalContext.current
-            ListDetailScreen(onBack = { navController.popBackStack() }, onPlay = { file, list -> PlayerActivity.play(context, file, list) })
+            ListDetailScreen(onBack = { navController.popBackStack() }, onPlay = { file, list, shuffle -> PlayerActivity.play(context, file, list, shuffle) })
         }
 
         composable(Routes.SETTINGS) {

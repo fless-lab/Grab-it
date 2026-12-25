@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The same sign inside the app, on dark -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="64dp" android:height="64dp" android:viewportWidth="58" android:viewportHeight="58">
+    <group android:translateX="-25" android:translateY="-25">
+        <path android:fillColor="#F1F5EE" android:pathData="M74.49 36.81A26.75 26.75 0 1 0 80.07 48.00L67.28 48.00A4.90 4.90 0 0 1 66.98 52.92L64.59 56.50L72.08 56.50A18.25 18.25 0 1 1 67.98 42.27Z" />
+        <path android:fillColor="#FFC145" android:strokeColor="#FFC145" android:strokeWidth="4.4" android:strokeLineJoin="round" android:pathData="M42.30 50.20L62.90 50.20L52.60 65.65Z" />
+    </group>
+</vector>

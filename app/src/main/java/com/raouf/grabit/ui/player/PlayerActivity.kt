@@ -57,7 +57,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.AudioFile
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material3.CircularProgressIndicator
@@ -96,6 +97,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultRenderersFactory
+import androidx.media3.exoplayer.source.ShuffleOrder.DefaultShuffleOrder
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
 import androidx.media3.ui.AspectRatioFrameLayout
@@ -142,7 +144,8 @@ class PlayerActivity : ComponentActivity() {
         private const val ACTION_SHOW = "com.raouf.grabit.SHOW_PLAYER"
 
         /** [listId]: the user's list it is played from, if any. */
-        fun play(context: Context, download: Download, listId: Long? = null) = launch(context, download, online = false, listId)
+        fun play(context: Context, download: Download, listId: Long? = null, shuffle: Boolean = false) =
+            launch(context, download, online = false, listId, shuffle)
 
         /** Plays from the site, without waiting for the download. */
         fun watchOnline(context: Context, download: Download) = launch(context, download, online = true)
@@ -162,7 +165,7 @@ class PlayerActivity : ComponentActivity() {
                 .putExtra("isAudioOnly", isAudioOnly).putExtra("external", true),
         )
 
-        private fun launch(context: Context, download: Download, online: Boolean, listId: Long? = null) {
+        private fun launch(context: Context, download: Download, online: Boolean, listId: Long? = null, shuffle: Boolean = false) {
             context.startActivity(
                 Intent(context, PlayerActivity::class.java)
                     .putExtra("downloadId", download.id)
@@ -170,6 +173,7 @@ class PlayerActivity : ComponentActivity() {
                     .putExtra("title", download.title)
                     .putExtra("streaming", online)
                     .putExtra("hidden", download.isHidden)
+                    .putExtra("shuffle", shuffle)
                     .apply { listId?.let { putExtra("listId", it) } }
                     .putExtra("isAudioOnly", download.isAudioOnly)
                     .putExtra("videoUrl", download.url)
@@ -430,14 +434,15 @@ class PlayerActivity : ComponentActivity() {
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(Color.Black)
+                        .background(if (isAudioOnly) MaterialTheme.colorScheme.background else Color.Black)
                         .then(if (fullscreen || isInPip) Modifier else Modifier.statusBarsPadding()),
                 ) {
                     // TopAppBar: hidden in PiP
                     if (!isInPip && !fullscreen) {
                         TopAppBar(
                             title = {
-                                Text(
+                                // The music screen already shows it in large
+                                if (!isAudioOnly || isLoading || playbackError != null) Text(
                                     title,
                                     style = MaterialTheme.typography.titleMedium,
                                     color = Color.White,
@@ -466,7 +471,7 @@ class PlayerActivity : ComponentActivity() {
                                 }
                             },
                             colors = TopAppBarDefaults.topAppBarColors(
-                                containerColor = Color.Black,
+                                containerColor = Color.Transparent,
                             ),
                         )
                     }
@@ -530,49 +535,26 @@ class PlayerActivity : ComponentActivity() {
                                 }
                             }
                             isAudioOnly -> {
-                                // Audio player: artwork on top, controls fill remaining space
-                                Column(
-                                    modifier = Modifier.fillMaxSize(),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                ) {
-                                    Spacer(Modifier.height(48.dp))
-                                    // Thumbnail or music icon
-                                    Box(
-                                        modifier = Modifier
-                                            .size(200.dp)
-                                            .clip(RoundedCornerShape(16.dp))
-                                            .background(Color.White.copy(alpha = 0.1f)),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        if (thumbnail != null) {
-                                            coil.compose.AsyncImage(
-                                                model = thumbnail,
-                                                contentDescription = null,
-                                                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                                                modifier = Modifier
-                                                    .matchParentSize()
-                                                    .clip(RoundedCornerShape(16.dp)),
-                                            )
-                                        } else {
+                                Column(Modifier.fillMaxSize()) {
+                                    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                                        Box(
+                                            Modifier.size(minOf(maxWidth, maxHeight, 420.dp)).clip(RoundedCornerShape(24.dp))
+                                                .background(MaterialTheme.colorScheme.surface),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
                                             androidx.compose.material3.Icon(
-                                                imageVector = Icons.Rounded.AudioFile,
-                                                contentDescription = null,
-                                                tint = Color.White.copy(alpha = 0.5f),
-                                                modifier = Modifier.size(80.dp),
+                                                Icons.Rounded.MusicNote, null, Modifier.fillMaxSize(0.36f), tint = MaterialTheme.colorScheme.outline,
                                             )
+                                            thumbnail?.let {
+                                                coil.compose.AsyncImage(it, null, Modifier.matchParentSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                                            }
                                         }
                                     }
-                                    Spacer(Modifier.height(24.dp))
                                     Text(
-                                        text = title,
-                                        style = MaterialTheme.typography.titleLarge,
-                                        color = Color.White,
-                                        textAlign = TextAlign.Center,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.padding(horizontal = 32.dp),
+                                        title, Modifier.fillMaxWidth().padding(horizontal = 24.dp), color = Color.White,
+                                        style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis,
                                     )
-                                    Spacer(Modifier.weight(1f))
+                                    Spacer(Modifier.height(16.dp))
                                     AudioControls(player, extras())
                                     Spacer(Modifier.height(32.dp))
                                 }
@@ -632,6 +614,14 @@ class PlayerActivity : ComponentActivity() {
         player.addMediaItems(0, items.take(at).map(::media))
         queue = items
         queueIndex = at
+        if (intent.getBooleanExtra("shuffle", false)) changeShuffle(true)
+    }
+
+    private fun changeShuffle(on: Boolean) {
+        shuffle = on
+        val player = exoPlayer ?: return
+        if (on) player.setShuffleOrder(DefaultShuffleOrder(shuffledFrom(player.currentMediaItemIndex, player.mediaItemCount), System.nanoTime()))
+        player.shuffleModeEnabled = on
     }
 
     private fun showItem(item: MediaItem?, reason: Int) {
@@ -680,7 +670,7 @@ class PlayerActivity : ComponentActivity() {
         onNext = { move { it.seekToNextMediaItem() } },
         onPrevious = { move { it.seekToPrevious() } },
         onAutoNext = ::changeAutoNext,
-        onShuffle = { shuffle = it; exoPlayer?.shuffleModeEnabled = it },
+        onShuffle = ::changeShuffle,
         onRepeat = {
             repeat = it
             exoPlayer?.repeatMode = it

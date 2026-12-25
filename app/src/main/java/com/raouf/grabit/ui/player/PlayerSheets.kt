@@ -1,5 +1,10 @@
 package com.raouf.grabit.ui.player
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Button
@@ -94,7 +99,20 @@ internal fun SoundAndPlaybackSheet(state: PlayerExtrasState, onDismiss: () -> Un
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+/** Fills from the middle, where nothing changes, towards more or less. [gain] goes from -1 to 1. */
+@Composable
+private fun GainTrack(gain: Float) {
+    val filled = MaterialTheme.colorScheme.primary
+    val empty = MaterialTheme.colorScheme.outline
+    Canvas(Modifier.fillMaxWidth().height(4.dp)) {
+        val middle = Offset(size.width / 2, size.height / 2)
+        drawLine(empty, Offset(0f, middle.y), Offset(size.width, middle.y), size.height, StrokeCap.Round)
+        val end = if (layoutDirection == LayoutDirection.Rtl) -gain else gain
+        if (gain != 0f) drawLine(filled, middle, Offset(middle.x + middle.x * end, middle.y), size.height, StrokeCap.Round)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 private fun EqualizerPart(equalizer: SoundEqualizer) {
     Title("Equalizer")
@@ -110,6 +128,8 @@ private fun EqualizerPart(equalizer: SoundEqualizer) {
             Slider(
                 band.gain.toFloat(), { equalizer.set(index, (it / 100).roundToInt() * 100) }, Modifier.weight(1f).height(40.dp),
                 valueRange = -equalizer.limit.toFloat()..equalizer.limit.toFloat(),
+                thumb = { Box(Modifier.size(18.dp).background(MaterialTheme.colorScheme.primary, CircleShape)) },
+                track = { GainTrack(band.gain / equalizer.limit.toFloat()) },
             )
             Text(if (band.gain == 0) "0 dB" else "%+d dB".format(band.gain / 100), Modifier.width(56.dp), textAlign = TextAlign.End, style = MaterialTheme.typography.labelMedium)
         }

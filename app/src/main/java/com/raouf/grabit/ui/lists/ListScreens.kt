@@ -3,6 +3,8 @@ package com.raouf.grabit.ui.lists
 import android.widget.Toast
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
@@ -215,7 +217,7 @@ private fun NameDialog(title: String, initial: String, onDismiss: () -> Unit, on
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ListDetailScreen(onBack: () -> Unit, onPlay: (Download, listId: Long) -> Unit, viewModel: ListDetailViewModel = hiltViewModel()) {
+fun ListDetailScreen(onBack: () -> Unit, onPlay: (Download, listId: Long, shuffle: Boolean) -> Unit, viewModel: ListDetailViewModel = hiltViewModel()) {
     val name by viewModel.name.collectAsStateWithLifecycle()
     val items = viewModel.items.collectAsStateWithLifecycle().value
     var renaming by rememberSaveable { mutableStateOf(false) }
@@ -239,19 +241,24 @@ fun ListDetailScreen(onBack: () -> Unit, onPlay: (Download, listId: Long) -> Uni
             Text("This list is empty.", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Button({ adding = true }, Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(12.dp)) { Text("Add files") }
         }
-        else Button(
-            { items.firstOrNull(::playable)?.let { onPlay(it, viewModel.id) } },
-            Modifier.fillMaxWidth().padding(16.dp, 4.dp).height(48.dp), enabled = items.any(::playable), shape = RoundedCornerShape(12.dp),
-        ) {
-            Icon(Icons.Rounded.PlayArrow, null)
-            Spacer(Modifier.width(8.dp))
-            Text("Play all")
+        else Row(Modifier.fillMaxWidth().padding(16.dp, 4.dp), Arrangement.spacedBy(8.dp)) {
+            val ready = items.filter(::playable)
+            Button({ onPlay(ready.first(), viewModel.id, false) }, Modifier.weight(1f).height(48.dp), enabled = ready.isNotEmpty(), shape = RoundedCornerShape(12.dp)) {
+                Icon(Icons.Rounded.PlayArrow, null)
+                Spacer(Modifier.width(8.dp))
+                Text("Play all")
+            }
+            FilledTonalButton({ onPlay(ready.random(), viewModel.id, true) }, Modifier.height(48.dp), enabled = ready.size > 1, shape = RoundedCornerShape(12.dp)) {
+                Icon(Icons.Rounded.Shuffle, null)
+                Spacer(Modifier.width(8.dp))
+                Text("Shuffle")
+            }
         }
         LazyColumn(contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 32.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             itemsIndexed(items, key = { _, file -> file.id }) { index, file ->
                 Row(
                     Modifier.animateItem().fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surface)
-                        .clickable(enabled = playable(file)) { onPlay(file, viewModel.id) }.padding(start = 12.dp, top = 8.dp, bottom = 8.dp),
+                        .clickable(enabled = playable(file)) { onPlay(file, viewModel.id, false) }.padding(start = 12.dp, top = 8.dp, bottom = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Picture(file.picture, if (file.isAudioOnly) Icons.Rounded.AudioFile else Icons.Rounded.VideoFile)

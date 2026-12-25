@@ -106,7 +106,7 @@ class EngineNotifications @Inject constructor(
     private fun displayTitle(row: DownloadEntity) = if (row.isHidden) "Private download" else row.title
 
     private fun summary(text: String): Notification = NotificationCompat.Builder(ctx, CHANNEL_ACTIVE)
-        .setSmallIcon(R.drawable.ic_download)
+        .setSmallIcon(R.drawable.ic_grabit)
         .setContentTitle("Grab'it")
         .setContentText(text)
         .setContentIntent(openApp())
@@ -129,7 +129,7 @@ class EngineNotifications @Inject constructor(
         }
         val indeterminate = row.status == DownloadStatus.EXTRACTING.name || row.status == DownloadStatus.POST_PROCESSING.name
         return NotificationCompat.Builder(ctx, CHANNEL_ACTIVE)
-            .setSmallIcon(R.drawable.ic_download)
+            .setSmallIcon(R.drawable.ic_grabit)
             .setContentTitle(displayTitle(row))
             .setContentText(stage)
             .setProgress(100, (fraction * 100).toInt(), indeterminate)
@@ -144,7 +144,7 @@ class EngineNotifications @Inject constructor(
     }
 
     private fun result(title: String, text: String) = NotificationCompat.Builder(ctx, CHANNEL_RESULTS)
-        .setSmallIcon(R.drawable.ic_download)
+        .setSmallIcon(R.drawable.ic_grabit)
         .setContentTitle(title)
         .setContentText(text)
         .setContentIntent(openApp())

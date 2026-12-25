@@ -16,9 +16,15 @@ import com.raouf.grabit.domain.model.DownloadStatus
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import kotlin.math.log10
+import kotlin.random.Random
 import kotlin.math.roundToInt
 
 const val MAX_BOOST = 3f
+
+/** Every item once, the one now playing first: a random order that put it last would leave nothing to go on with. */
+internal fun shuffledFrom(current: Int, count: Int, random: Random = Random.Default): IntArray =
+    if (current !in 0 until count) (0 until count).shuffled(random).toIntArray()
+    else intArrayOf(current) + (0 until count).filter { it != current }.shuffled(random)
 
 /** Gain for a sound [level] times louder, in the hundredths of a decibel Android expects. */
 internal fun boostGain(level: Float): Int = (2000 * log10(level.coerceIn(1f, MAX_BOOST))).roundToInt()

@@ -1,14 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- A G that holds a play triangle turned down: play and download in one sign -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp"
-    android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-    <!-- Down arrow in saffron -->
-    <path
-        android:fillColor="#FFC145"
-        android:pathData="M54,30a2,2 0,0 1,2 2v24.172l7.293,-7.293a2,2 0,0 1,2.828 2.828l-10.707,10.707a2,2 0,0 1,-2.828 0L41.879,51.707a2,2 0,0 1,2.828 -2.828L52,56.172V32a2,2 0,0 1,2 -2z" />
-    <path
-        android:fillColor="#FFC145"
-        android:pathData="M38,68a2,2 0,0 1,2 2v2h28v-2a2,2 0,0 1,4 0v2a4,4 0,0 1,-4 4H40a4,4 0,0 1,-4 -4v-2a2,2 0,0 1,2 -2z" />
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#F1F5EE" android:pathData="M74.49 36.81A26.75 26.75 0 1 0 80.07 48.00L67.28 48.00A4.90 4.90 0 0 1 66.98 52.92L64.59 56.50L72.08 56.50A18.25 18.25 0 1 1 67.98 42.27Z" />
+    <path android:fillColor="#FFC145" android:strokeColor="#FFC145" android:strokeWidth="4.4" android:strokeLineJoin="round" android:pathData="M42.30 50.20L62.90 50.20L52.60 65.65Z" />
 </vector>
