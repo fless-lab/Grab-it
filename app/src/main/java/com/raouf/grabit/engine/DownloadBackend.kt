@@ -3,12 +3,19 @@ package com.raouf.grabit.engine
 import com.raouf.grabit.data.db.DownloadEntity
 import java.io.File
 
-/** What a backend learned before downloading. [streams] keeps download order. */
+/**
+ * What a backend learned before downloading. [streams] keeps download order. [note] says how to play the files while
+ * they arrive, and [format] what exactly was chosen, in the backend's own words.
+ */
 data class Prepared(
     val title: String? = null,
     val thumbnail: String? = null,
     val totalBytes: Long? = null,
     val streams: Map<String, Long?> = emptyMap(),
+    /** How much of the work each stream is, for when their sizes aren't known. */
+    val shares: Map<String, Double> = emptyMap(),
+    val note: PartNote? = null,
+    val format: String? = null,
 )
 
 sealed interface BackendEvent {

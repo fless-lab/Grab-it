@@ -1,5 +1,9 @@
 package com.raouf.grabit.ui.components
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.clickable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -35,17 +39,18 @@ private val colourless = ColorFilter.colorMatrix(
  * right, as far as the file has arrived. [arrived] is null once the file is complete.
  */
 @Composable
-fun GrabThumbnail(url: String?, audio: Boolean, modifier: Modifier = Modifier, arrived: Float? = null) {
+fun GrabThumbnail(url: String?, audio: Boolean, modifier: Modifier = Modifier, arrived: Float? = null, onPlay: (() -> Unit)? = null) {
     val part by animateFloatAsState(arrived?.coerceIn(0f, 1f) ?: 1f, label = "arrived")
     val edge = MaterialTheme.colorScheme.primary
     val filled = MaterialTheme.colorScheme.secondaryContainer
     Box(
-        modifier.size(width = 112.dp, height = 63.dp).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
+        modifier.size(width = 112.dp, height = 63.dp).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
+            .then(if (onPlay != null) Modifier.clickable(onClickLabel = if (audio) "Listen now" else "Watch now", onClick = onPlay) else Modifier),
         contentAlignment = Alignment.Center,
     ) {
         // Shown when there is no picture, or until it is loaded
         Box(Modifier.matchParentSize().drawWithContent { if (arrived != null) drawRect(filled, size = Size(size.width * part, size.height)) })
-        Icon(if (audio) Icons.Rounded.MusicNote else Icons.Rounded.Movie, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (onPlay == null) Icon(if (audio) Icons.Rounded.MusicNote else Icons.Rounded.Movie, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         if (url != null) {
             if (arrived != null) {
                 AsyncImage(url, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop, colorFilter = colourless)
@@ -62,6 +67,9 @@ fun GrabThumbnail(url: String?, audio: Boolean, modifier: Modifier = Modifier, a
                     drawRect(edge, Offset((size.width * part - width).coerceAtLeast(0f), 0f), Size(width, size.height))
                 },
             )
+        }
+        if (onPlay != null) Box(Modifier.size(32.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.55f)), contentAlignment = Alignment.Center) {
+            Icon(Icons.Rounded.PlayArrow, null, Modifier.size(20.dp), tint = Color.White)
         }
     }
 }

@@ -83,7 +83,7 @@ fun HomeScreen(
     onNavigateToBrowser: () -> Unit,
     onNavigateToSafeZone: () -> Unit,
     onPlay: (Download) -> Unit,
-    onWatchOnline: (Download) -> Unit,
+    onWatch: (Download) -> Unit,
     onNavigateToPlaylistDetail: (playlistId: String) -> Unit,
     clipboardUrl: String? = null,
     onDismissClipboard: () -> Unit = {},
@@ -121,7 +121,7 @@ fun HomeScreen(
     @OptIn(ExperimentalMaterial3Api::class)
     fun LazyListScope.rows(items: List<DownloadItem>) = items(items, key = { it.key }) { item ->
         when (item) {
-            is DownloadItem.Single -> DownloadListItem(item.download, viewModel.actions, onPlay, onWatchOnline, Modifier.animateItem())
+            is DownloadItem.Single -> DownloadListItem(item.download, viewModel.actions, onPlay, onWatch, Modifier.animateItem())
             is DownloadItem.PlaylistGroup -> SwipeToDismissBox(
                 state = rememberSwipeToDismissBoxState(
                     confirmValueChange = { if (it == SwipeToDismissBoxValue.EndToStart) playlistToDelete = item; false },

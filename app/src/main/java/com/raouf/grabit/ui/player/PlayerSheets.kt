@@ -248,4 +248,7 @@ internal class PlayerExtrasState(
     val onSubtitleSize: (Float) -> Unit,
     val onSubtitleDelay: (Long) -> Unit,
     val onCapture: (() -> Unit)?,
+    /** Set while a download is watched before its end. */
+    val watch: com.raouf.grabit.watch.WatchView?,
+    val onResumeDownload: () -> Unit,
 )

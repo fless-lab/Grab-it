@@ -69,7 +69,7 @@ fun DownloadListItem(
     download: Download,
     actions: DownloadActions,
     onPlay: (Download) -> Unit,
-    onWatchOnline: (Download) -> Unit,
+    onWatch: (Download) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -98,6 +98,7 @@ fun DownloadListItem(
             onClick = {
                 if (completed && !download.fileMissing && download.filePath != null) onPlay(download) else showDetails = true
             },
+            onWatch = { onWatch(download) },
             onMainAction = {
                 when (mainActionOf(download)) {
                     MainAction.PAUSE -> actions.pause(download.id)
@@ -125,9 +126,7 @@ fun DownloadListItem(
                 } else if (completed) {
                     Item(Icons.Rounded.Lock, "Move to Safe Zone") { actions.hide(download.id) }
                 }
-                if (!completed && !download.isAudioOnly) {
-                    Item(Icons.Rounded.PlayArrow, "Watch online now") { onWatchOnline(download) }
-                }
+                if (!completed) Item(Icons.Rounded.PlayArrow, if (download.isAudioOnly) "Listen now" else "Watch now") { onWatch(download) }
                 if (completed) Item(Icons.Rounded.Download, "Download again") { actions.redownload(download) }
                 Item(Icons.Rounded.ContentCopy, "Copy link") { copyText(context, "Link", download.url) }
                 Item(Icons.Rounded.Info, "Details") { showDetails = true }
@@ -184,6 +183,7 @@ private fun DownloadCard(
     download: Download,
     live: LiveProgress?,
     onClick: () -> Unit,
+    onWatch: () -> Unit,
     onMainAction: () -> Unit,
     menu: @Composable (close: () -> Unit) -> Unit,
 ) {
@@ -201,7 +201,10 @@ private fun DownloadCard(
             .padding(start = if (finished) 0.dp else 12.dp, top = if (finished) 6.dp else 12.dp, bottom = if (finished) 6.dp else 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        GrabThumbnail(download.picture, download.isAudioOnly, arrived = if (finished) null else (status.fraction ?: download.progress))
+        GrabThumbnail(
+            download.picture, download.isAudioOnly, arrived = if (finished) null else (status.fraction ?: download.progress),
+            onPlay = onWatch.takeIf { !finished },
+        )
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(

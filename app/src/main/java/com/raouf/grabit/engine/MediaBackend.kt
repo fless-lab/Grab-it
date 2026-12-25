@@ -57,7 +57,8 @@ class MediaBackend @Inject constructor(
         if (!item.hasIdentity()) withContext(Dispatchers.IO) { infos.save(item.url, root) }
         val info = root.array("entries")?.firstOrNull { it.isJsonObject }?.asJsonObject ?: root
 
-        val requested = info.array("requested_formats")?.map { it.asJsonObject } ?: listOf(info)
+        val chosen = info.array("requested_formats")?.map { it.asJsonObject } ?: listOf(info)
+        val requested = soundFirst(chosen)
         val streams = LinkedHashMap<String, Long?>()
         requested.forEach { format -> format.string("format_id")?.let { streams[it] = format.streamBytes() } }
         return Prepared(
@@ -65,7 +66,34 @@ class MediaBackend @Inject constructor(
             thumbnail = info.string("thumbnail"),
             totalBytes = if (streams.isNotEmpty() && streams.values.all { it != null }) streams.values.sumOf { it ?: 0L } else null,
             streams = streams,
+            shares = sharesOf(requested),
+            note = PartNote(
+                info.number("duration")?.let { (it * 1000).toLong() },
+                requested.map { PartNote.Part(it.string("format_id").orEmpty(), it.string("ext").orEmpty(), it.streamBytes()) },
+            ).takeIf { note -> note.parts.none { it.format.isEmpty() || it.ext.isEmpty() } },
+            format = requested.joinToString("+") { it.string("format_id").orEmpty() }.takeIf { requested !== chosen },
         )
+    }
+
+    /** From the bitrates; a site that gives none rarely has sound bigger than a tenth of the picture. */
+    private fun sharesOf(formats: List<JsonObject>): Map<String, Double> {
+        val rates = formats.map { it.number("tbr") ?: it.number(if (it.string("vcodec") == "none") "abr" else "vbr") }
+        val known = rates.all { it != null && it > 0 }
+        return formats.mapIndexed { index, format ->
+            format.string("format_id").orEmpty() to if (known) rates[index]!! else if (format.string("vcodec") == "none") 0.1 else 0.9
+        }.toMap()
+    }
+
+    /**
+     * The sound is small: fetched first, the picture can be watched while it arrives. Only when both have names that
+     * can be asked for.
+     */
+    private fun soundFirst(formats: List<JsonObject>): List<JsonObject> {
+        fun JsonObject.lacks(codec: String) = string(codec) == "none"
+        val sound = formats.singleOrNull { it.lacks("vcodec") } ?: return formats
+        val picture = formats.singleOrNull { it.lacks("acodec") } ?: return formats
+        val nameable = formats.size == 2 && formats.all { plainName.matches(it.string("format_id").orEmpty()) }
+        return if (nameable) listOf(sound, picture) else formats
     }
 
     override suspend fun download(
@@ -80,11 +108,11 @@ class MediaBackend @Inject constructor(
                 url = item.url, workDir = workDir, id = item.id, formatId = item.formatId,
                 isAudioOnly = item.isAudioOnly, subLangs = item.subLangs, cookiesPath = item.cookiesPath,
                 userAgent = item.userAgent, compatSort = !settings.maxQuality(), jsRuntimeArg = jsRuntime.arg(),
-                infoFile = rememberedInfo(item), referer = item.referer,
+                infoFile = rememberedInfo(item), referer = item.referer, chosen = prepared.format,
             ),
         )
         if (item.isAudioOnly) discardInterruptedConversion(workDir)
-        val tracker = ProgressTracker(prepared.streams, item.downloadedBytes)
+        val tracker = ProgressTracker(prepared.streams, item.downloadedBytes, prepared.shares)
         var finalPath: String? = null
 
         forgettingInfoOnError(item) { gate.useEngine {
@@ -150,12 +178,15 @@ class MediaBackend @Inject constructor(
 
     private fun JsonObject.array(key: String) = get(key)?.takeIf { it.isJsonArray }?.asJsonArray
 
+    private fun JsonObject.number(key: String): Double? =
+        try { get(key)?.takeIf { it.isJsonPrimitive }?.asDouble } catch (_: NumberFormatException) { null }
+
     private fun JsonObject.streamBytes(): Long? =
-        listOf("filesize", "filesize_approx").firstNotNullOfOrNull { key ->
-            get(key)?.takeIf { it.isJsonPrimitive }?.asDouble?.toLong()?.takeIf { it > 0 }
-        }
+        listOf("filesize", "filesize_approx").firstNotNullOfOrNull { key -> number(key)?.toLong()?.takeIf { it > 0 } }
 
     private companion object {
+        /** With a digit: words such as "best" or "mp4" mean something else to yt-dlp. */
+        val plainName = Regex("""(?=.*\d)[\w.-]+""")
         val postProcessors = listOf("[Merger]", "[ExtractAudio]", "[EmbedSubtitle]")
     }
 }

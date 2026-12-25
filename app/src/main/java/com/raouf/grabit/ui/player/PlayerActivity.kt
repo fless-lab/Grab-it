@@ -97,9 +97,11 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.source.ShuffleOrder.DefaultShuffleOrder
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.SeekParameters
 import androidx.media3.session.MediaSession
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
@@ -111,6 +113,11 @@ import com.raouf.grabit.domain.model.DownloadStatus
 import com.raouf.grabit.domain.model.VideoSource
 import com.raouf.grabit.engine.FileAccess
 import com.raouf.grabit.engine.errorMessage
+import com.raouf.grabit.engine.DownloadEngine
+import com.raouf.grabit.watch.DownloadWatch
+import com.raouf.grabit.watch.PlayingFrom
+import com.raouf.grabit.watch.WatchSources
+import com.raouf.grabit.watch.WatchedPlayer
 import com.raouf.grabit.ui.theme.GrabitTheme
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CancellationException
@@ -135,6 +142,7 @@ class PlayerActivity : ComponentActivity() {
         private const val ACTION_PIP_FORWARD = "com.raouf.grabit.PIP_FORWARD"
         private const val ACTION_PIP_REWIND = "com.raouf.grabit.PIP_REWIND"
         private const val SKIP_MS = 10_000L
+        private const val NEAR_US = 1_000_000L
         /** White with a black edge: readable on any picture without a box hiding it. */
         private val OUTLINED = CaptionStyleCompat(
             android.graphics.Color.WHITE, android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT,
@@ -148,15 +156,16 @@ class PlayerActivity : ComponentActivity() {
         fun play(context: Context, download: Download, listId: Long? = null, shuffle: Boolean = false) =
             launch(context, download, online = false, listId, shuffle)
 
-        /** Plays from the site, without waiting for the download. */
-        fun watchOnline(context: Context, download: Download) = launch(context, download, online = true)
+        /** Plays a download without waiting for its end. */
+        fun watchNow(context: Context, download: Download) = launch(context, download, online = true)
 
-        fun watchOnline(context: Context, url: String, title: String, thumbnail: String?) = watchOnline(
+        fun watchOnline(context: Context, url: String, title: String, thumbnail: String?) = launch(
             context,
             Download(
                 id = -1, url = url, title = title, thumbnail = thumbnail, source = VideoSource.fromUrl(url),
                 status = DownloadStatus.QUEUED,
             ),
+            online = true,
         )
 
         /** A file handed over by another app, readable for as long as the player is open. */
@@ -203,6 +212,8 @@ class PlayerActivity : ComponentActivity() {
     @Inject lateinit var positions: PlaybackPositions
     @Inject lateinit var choices: PlayerChoices
 
+    private lateinit var sources: WatchSources
+    private var watch by mutableStateOf<DownloadWatch?>(null)
     private lateinit var boost: SoundBoost
     private lateinit var equalizer: SoundEqualizer
     private var loopStart by mutableStateOf<Long?>(null)
@@ -300,7 +311,11 @@ class PlayerActivity : ComponentActivity() {
         ContextCompat.registerReceiver(this, pipReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
 
         // Create player (no error listener here, added per-mode below)
-        val player = ExoPlayer.Builder(this, DefaultRenderersFactory(this).setEnableDecoderFallback(true))
+        val sources = WatchSources(this)
+        this.sources = sources
+        val player = ExoPlayer.Builder(this, DefaultRenderersFactory(this).setEnableDecoderFallback(true), sources)
+            // After catching up with a download, wait for a good while of video rather than stopping every few seconds
+            .setLoadControl(DefaultLoadControl.Builder().setBufferDurationsMs(50_000, 50_000, 1_500, if (streaming) 10_000 else 3_000).build())
             // Other apps' sound stops while this plays, and this stops for a call or when headphones are pulled out
             .setAudioAttributes(
                 AudioAttributes.Builder().setUsage(C.USAGE_MEDIA)
@@ -344,6 +359,8 @@ class PlayerActivity : ComponentActivity() {
             })
         }
         exoPlayer = player
+        // Buttons, gestures and the notification can't go further than what has arrived
+        val shown = WatchedPlayer(player) { watch?.view?.availableMs }
         boost = SoundBoost(player)
         equalizer = SoundEqualizer(player, choices)
         subtitleSize = choices.subtitleSize
@@ -356,8 +373,9 @@ class PlayerActivity : ComponentActivity() {
             }
         }
         choices.applyTo(player)
+        jumpPrecisely(false)
         source = if (streaming || filePath.isEmpty()) videoUrl.orEmpty() else filePath
-        val startAt = positions.get(source)
+        val startAt = positions.get(source).takeIf { it > 0 } ?: videoUrl?.let { positions.get(it) } ?: 0L
         lifecycleScope.launch {
             while (true) {
                 delay(5_000)
@@ -366,7 +384,7 @@ class PlayerActivity : ComponentActivity() {
         }
 
         // MediaSession: enables system media notification (play/pause/seek in notification bar)
-        mediaSession = MediaSession.Builder(this, player).setId(UUID.randomUUID().toString()).setSessionActivity(
+        mediaSession = MediaSession.Builder(this, shown).setId(UUID.randomUUID().toString()).setSessionActivity(
             PendingIntent.getActivity(
                 this, 10, Intent(this, PlayerActivity::class.java).setAction(ACTION_SHOW).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
                 PendingIntent.FLAG_IMMUTABLE,
@@ -375,56 +393,38 @@ class PlayerActivity : ComponentActivity() {
         // Nothing from the Safe Zone may show up in a notification
         if (!hidden) mediaSession?.let { PlaybackService.attach(this, it) }
 
-        if (streaming && videoUrl != null) {
-            // Streaming mode: CDN only (local temp file lacks audio during download)
-            player.addListener(object : Player.Listener {
-                override fun onPlayerError(error: PlaybackException) {
-                    Log.e(TAG, "Stream playback error: ${error.message}")
-                    playbackError = "The site stopped sending the video. Retry in a moment."
+        player.addListener(object : Player.Listener {
+            override fun onPlayerError(error: PlaybackException) {
+                if (watch != null) return // It tries something else
+                Log.e(TAG, "Playback failed", error)
+                playbackError = when {
+                    intent.getBooleanExtra("streaming", false) -> "The site stopped sending the video. Retry in a moment."
+                    external || files.exists(source) -> "This phone can't play this file."
+                    else -> "This file was moved or deleted."
                 }
-            })
+            }
+        })
+        val downloadId = intent.getLongExtra("downloadId", -1)
+        if (streaming && downloadId >= 0) {
+            watchDownload(player, downloadId, startAt)
+        } else if (streaming && videoUrl != null) {
             isLoading = true
-            scope.launch {
+            lifecycleScope.launch {
                 try {
-                    val streamUrl = extractor.getStreamUrl(videoUrl)
-                    Log.d(TAG, "Streaming from CDN")
-                    val metadata = MediaMetadata.Builder()
-                        .setTitle(if (hidden) "Grab'it" else title)
-                        .apply { thumbnail?.let { setArtworkUri(Uri.parse(it)) } }
-                        .build()
-                    player.setMediaItem(
-                        MediaItem.Builder().setUri(Uri.parse(streamUrl)).setMediaMetadata(metadata).build(),
-                        startAt,
-                    )
+                    sources.site = extractor.stream(videoUrl, isAudioOnly)
+                    player.setMediaItem(entry(WatchSources.SITE, videoUrl, title), startAt)
                     player.prepare()
                     player.playWhenReady = true
-                    isLoading = false
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    Log.e(TAG, "Stream URL extraction failed: ${e.message}")
-                    isLoading = false
+                    Log.e(TAG, "The site gave no stream: ${e.message}")
                     playbackError = errorMessage(e)
                 }
+                isLoading = false
             }
         } else {
-            player.addListener(object : Player.Listener {
-                override fun onPlayerError(error: PlaybackException) {
-                    Log.e(TAG, "Local playback failed", error)
-                    playbackError = if (external || files.exists(source)) "This phone can't play this file."
-                    else "This file was moved or deleted."
-                }
-            })
-            val uri = buildFileUri(filePath)
-            Log.d(TAG, "Playing local file: $filePath -> $uri")
-            val metadata = MediaMetadata.Builder()
-                .setTitle(if (hidden) "Grab'it" else title)
-                .apply { thumbnail?.let { setArtworkUri(Uri.parse(it)) } }
-                .build()
-            player.setMediaItem(
-                MediaItem.Builder().setMediaId(filePath).setUri(uri).setMediaMetadata(metadata).build(),
-                startAt,
-            )
+            player.setMediaItem(entry(buildFileUri(filePath), filePath, title), startAt)
             player.prepare()
             player.playWhenReady = true
             if (!external && !hidden) loadQueue(player)
@@ -443,7 +443,9 @@ class PlayerActivity : ComponentActivity() {
 
         setContent {
             GrabitTheme(darkTheme = true) {
-                val fullscreen = !isAudioOnly && !isLoading && playbackError == null
+                val watching = watch?.view
+                val starting = isLoading || watching?.from == PlayingFrom.NOTHING
+                val fullscreen = !isAudioOnly && !starting && playbackError == null
                 LaunchedEffect(fullscreen) { if (!fullscreen) showSystemBars(true) }
                 Column(
                     modifier = Modifier
@@ -456,7 +458,7 @@ class PlayerActivity : ComponentActivity() {
                         TopAppBar(
                             title = {
                                 // The music screen already shows it in large
-                                if (!isAudioOnly || isLoading || playbackError != null) Text(
+                                if (!isAudioOnly || starting || playbackError != null) Text(
                                     title,
                                     style = MaterialTheme.typography.titleMedium,
                                     color = Color.White,
@@ -497,24 +499,7 @@ class PlayerActivity : ComponentActivity() {
                         contentAlignment = Alignment.Center,
                     ) {
                         when {
-                            isLoading -> {
-                                Column(
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.Center,
-                                ) {
-                                    CircularProgressIndicator(
-                                        color = Color.White,
-                                        strokeWidth = 2.dp,
-                                        modifier = Modifier.size(32.dp),
-                                    )
-                                    Spacer(Modifier.height(12.dp))
-                                    Text(
-                                        "Loading stream...",
-                                        color = Color.White.copy(alpha = 0.7f),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                    )
-                                }
-                            }
+                            playbackError == null && starting -> if (!isInPip) Starting(watching, ::resumeDownload) { finish() }
                             playbackError != null && !isInPip -> {
                                 Column(
                                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -540,7 +525,8 @@ class PlayerActivity : ComponentActivity() {
                                         PlayerAction("Retry") { recreate() }
                                     } else if (!external) {
                                         PlayerAction("Watch online") {
-                                            intent.putExtra("streaming", true)
+                                            // The file is gone: only the site is left
+                                            intent.putExtra("streaming", true).putExtra("downloadId", -1L)
                                             recreate()
                                         }
                                         PlayerAction("Download again") { downloadAgain() }
@@ -569,7 +555,7 @@ class PlayerActivity : ComponentActivity() {
                                         style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis,
                                     )
                                     Spacer(Modifier.height(16.dp))
-                                    AudioControls(player, extras())
+                                    AudioControls(shown, extras())
                                     Spacer(Modifier.height(32.dp))
                                 }
                             }
@@ -584,6 +570,8 @@ class PlayerActivity : ComponentActivity() {
                                             resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
                                             setBackgroundColor(Color.Black.toArgb())
                                             setShutterBackgroundColor(Color.Black.toArgb())
+                                            // Going from the site to the file must not flash black
+                                            setKeepContentOnPlayerReset(true)
                                             // Whoever set up captions in Android's own settings keeps their look
                                             if (ctx.getSystemService(CaptioningManager::class.java)?.isEnabled != true) subtitleView?.setStyle(OUTLINED)
                                         }
@@ -598,7 +586,7 @@ class PlayerActivity : ComponentActivity() {
                                 )
                                 if (!isInPip) {
                                     VideoControls(
-                                        activity = this@PlayerActivity, player = player, title = title, extras = extras(), filled = filled,
+                                        activity = this@PlayerActivity, player = shown, title = title, extras = extras(), filled = filled,
                                         onBack = { finish() }, onPip = { enterPip() }, onToggleFill = { filled = !filled },
                                         onRotate = { rotate() }, onVisibility = { showSystemBars(it) },
                                     )
@@ -607,6 +595,48 @@ class PlayerActivity : ComponentActivity() {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    private fun entry(uri: Uri, id: String, title: String) = MediaItem.Builder().setMediaId(id).setUri(uri).setMediaMetadata(
+        MediaMetadata.Builder().setTitle(if (hidden) "Grab'it" else title)
+            .apply { thumbnail?.let { setArtworkUri(Uri.parse(it)) } }.build(),
+    ).build()
+
+    /** Plays a download before its end; the finished file takes over by itself. */
+    private fun watchDownload(player: ExoPlayer, id: Long, startAt: Long) = lifecycleScope.launch {
+        val now = DownloadWatch(
+            player, sources, File(DownloadEngine.workRoot(this@PlayerActivity), "$id"),
+            download = { repository.getById(id) },
+            site = { again -> extractor.stream(intent.getStringExtra("videoUrl").orEmpty(), isAudioOnly, again) },
+            item = { uri, download -> entry(uri, download.filePath?.takeIf { download.status == DownloadStatus.COMPLETED } ?: source, download.title) },
+        )
+        watch = now
+        // A subtitle file already added goes with the video from one source to the next
+        val finished = now.run(startAt) { item -> if (added != null) { subtitledItem = item.mediaId; choosing = added?.name } }
+        watch = null
+        val path = finished?.filePath
+        if (path == null) {
+            player.stop()
+            playbackError = "This download was deleted."
+            return@launch
+        }
+        positions.forget(source)
+        source = path
+        title = finished.title
+        intent.putExtra("streaming", false).putExtra("filePath", path).putExtra("title", finished.title)
+        if (!hidden) loadQueue(player)
+    }
+
+    private fun resumeDownload() {
+        val id = intent.getLongExtra("downloadId", -1)
+        watch?.retrySite()
+        lifecycleScope.launch {
+            when (repository.getById(id)?.status) {
+                DownloadStatus.PAUSED -> repository.resume(id)
+                DownloadStatus.FAILED -> repository.retry(id)
+                else -> Unit
             }
         }
     }
@@ -694,17 +724,25 @@ class PlayerActivity : ComponentActivity() {
         onBackground = { background = it; choices.background = it },
         equalizer = equalizer,
         loopStart = loopStart, loopEnd = loopEnd,
-        onLoopStart = { exoPlayer?.let { loopStart = it.currentPosition; if ((loopEnd ?: Long.MAX_VALUE) <= it.currentPosition) loopEnd = null } },
-        onLoopEnd = { exoPlayer?.let { if (it.currentPosition > (loopStart ?: 0L)) { loopEnd = it.currentPosition; loopStart = loopStart ?: 0L } } },
+        onLoopStart = { jumpPrecisely(true); exoPlayer?.let { loopStart = it.currentPosition; if ((loopEnd ?: Long.MAX_VALUE) <= it.currentPosition) loopEnd = null } },
+        onLoopEnd = { jumpPrecisely(true); exoPlayer?.let { if (it.currentPosition > (loopStart ?: 0L)) { loopEnd = it.currentPosition; loopStart = loopStart ?: 0L } } },
         onLoopClear = ::clearLoop,
         subtitleFile = added?.name, subtitleSize = subtitleSize, subtitleDelay = subtitleDelay,
         onPickSubtitles = { resumeAfterPick = exoPlayer?.isPlaying == true; exoPlayer?.pause(); pickSubtitles.launch(arrayOf("*/*")) },
         onSubtitleSize = { subtitleSize = it.coerceIn(0.5f, 2.5f); choices.subtitleSize = subtitleSize },
         onSubtitleDelay = ::moveSubtitles,
         onCapture = ::savePicture.takeIf { !hidden && !isAudioOnly },
+        watch = watch?.view, onResumeDownload = ::resumeDownload,
     )
 
+    /** The nearest picture that stands on its own is there at once; the exact one can take seconds to work out. */
+    @OptIn(UnstableApi::class)
+    private fun jumpPrecisely(on: Boolean) {
+        exoPlayer?.setSeekParameters(if (on) SeekParameters.EXACT else SeekParameters(NEAR_US, NEAR_US))
+    }
+
     private fun clearLoop() {
+        jumpPrecisely(false)
         loopStart = null
         loopEnd = null
     }

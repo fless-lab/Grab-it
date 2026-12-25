@@ -124,6 +124,26 @@ class MediaBackendTest {
     }
 
     @Test
+    fun soundIsFetchedBeforeThePicture() = runTest {
+        fun answer(sound: String) = """{"title":"T","duration":61.5,"requested_formats":[
+            {"format_id":"137","ext":"mp4","vcodec":"avc1","acodec":"none","filesize":900},
+            {"format_id":"$sound","ext":"m4a","vcodec":"none","acodec":"mp4a","filesize":100}]}"""
+        runner.output = answer("140")
+        val prepared = backend.prepare(item)
+        assertEquals(listOf("140", "137"), prepared.streams.keys.toList())
+        assertEquals(PartNote(61_500, listOf(PartNote.Part("140", "m4a", 100), PartNote.Part("137", "mp4", 900))), prepared.note)
+        val out = tmp.newFile("5.mp4")
+        runner.lines = listOf("GRABIT_FILE|${out.path}")
+        backend.download(item, prepared, tmp.root) {}
+        assertEquals("140+137/${Formats.COMPAT_DEFAULT}", runner.args[runner.args.indexOf("-f") + 1])
+        assertEquals(mapOf("140" to 0.1, "137" to 0.9), prepared.shares)
+        // A name that means something else to yt-dlp
+        runner.output = answer("best")
+        assertEquals(null, backend.prepare(item).format)
+        assertEquals(listOf("137", "best"), backend.prepare(item).streams.keys.toList())
+    }
+
+    @Test
     fun prepareHandlesSingleStreamAndMultiItemPosts() = runTest {
         runner.output = """{"title":"A","format_id":"18"}"""
         assertEquals(mapOf("18" to null), backend.prepare(item).streams)

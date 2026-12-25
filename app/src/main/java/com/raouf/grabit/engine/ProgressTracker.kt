@@ -6,8 +6,11 @@ const val PROGRESS_TEMPLATE =
     "download:$PROGRESS_PREFIX%(info.format_id)s|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|" +
         "%(progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s"
 
-/** [streamSizes] must iterate in the order yt-dlp downloads the streams. Not thread-safe. */
-class ProgressTracker(streamSizes: Map<String, Long?>, initialDownloaded: Long = 0) {
+/**
+ * [streamSizes] must iterate in the order yt-dlp downloads the streams. [shares] says how much of the whole each one is
+ * when a size is missing; without it they count the same. Not thread-safe.
+ */
+class ProgressTracker(streamSizes: Map<String, Long?>, initialDownloaded: Long = 0, private val shares: Map<String, Double> = emptyMap()) {
 
     private class Stream(val id: String, var size: Long?)
 
@@ -47,7 +50,8 @@ class ProgressTracker(streamSizes: Map<String, Long?>, initialDownloaded: Long =
             val total = streams.sumOf { it.size ?: 0L }.toDouble()
             (streams.take(index).sumOf { it.size ?: 0L } + streamFraction * (current.size ?: 0L)) / total
         } else {
-            (index + streamFraction) / streams.size
+            val parts = streams.map { shares[it.id] ?: 1.0 }
+            (parts.take(index).sum() + streamFraction * parts[index]) / parts.sum()
         }
 
         fraction = maxOf(fraction, overall.toFloat()).coerceIn(0f, 1f)

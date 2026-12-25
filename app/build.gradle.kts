@@ -132,6 +132,7 @@ dependencies {
 
     // Media3 (ExoPlayer)
     implementation(libs.media3.exoplayer)
+    implementation(libs.media3.exoplayer.hls)
     implementation(libs.media3.ui)
     implementation(libs.media3.session)
 

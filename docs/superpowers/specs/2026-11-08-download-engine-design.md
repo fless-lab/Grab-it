@@ -357,6 +357,10 @@ rattrape le téléchargement et repart seul. La barre montre jusqu'où c'est dis
 lisible, lecture depuis le site. Dès que le téléchargement finit, passage au fichier local, à la même position et sans
 rien toucher.
 
+**Playlists des sites (demandé le 2026-12-25).** Un lien de playlist, d'album ou de chaîne montre tout son contenu : on
+choisit les vidéos, puis une qualité ou « Son seul » pour toute la liste. Ce qui est déjà sur le téléphone est décoché. Une
+vidéo ouverte depuis une playlist s'ouvre seule, avec un bouton vers la liste entière.
+
 **Couverture des sites (demandé le 2026-12-23).** Viser presque tout : réseaux sociaux, LinkedIn, sites vidéo et audio,
 posts à plusieurs médias, images. Un tableau de sites essayés pour de vrai avec le résultat ; ce qui échoue l'annonce
 clairement. Le contenu privé passe par la connexion du compte de l'utilisateur dans le navigateur intégré.

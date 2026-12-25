@@ -78,4 +78,13 @@ class ProgressTrackerTest {
         assertFalse(t.onLine("GRABIT|NA|5|10|NA|NA|NA"))
         assertFalse(t.onLine("GRABIT|18|NA|NA|NA|NA|NA"))
     }
+
+    @Test
+    fun soundDoesNotCountAsMuchAsThePictureWhenSizesAreUnknown() {
+        val tracker = ProgressTracker(mapOf("s" to null, "p" to null), shares = mapOf("s" to 0.1, "p" to 0.9))
+        tracker.onLine("GRABIT|s|100|100|NA|10|0")
+        assertEquals(0.1f, tracker.fraction, 0.001f)
+        tracker.onLine("GRABIT|p|50|NA|100|10|0")
+        assertEquals(0.55f, tracker.fraction, 0.001f)
+    }
 }

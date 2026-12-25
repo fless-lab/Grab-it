@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.raouf.grabit.data.DownloadRepository
 import com.raouf.grabit.data.downloader.VideoExtractor
+import com.raouf.grabit.domain.model.Download
+import com.raouf.grabit.domain.model.DownloadStatus
 import com.raouf.grabit.domain.model.PlaylistInfo
 import com.raouf.grabit.domain.model.VideoSource
 import com.raouf.grabit.engine.Formats
@@ -14,16 +16,58 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.net.URI
+import java.net.URISyntaxException
 import javax.inject.Inject
+
+/** What to keep of every video of a list. Heights are limits: a video that doesn't go that high comes as it is. */
+enum class ListFormat(val label: String, private val height: Int? = null) {
+    BEST("Best picture"), FULL_HD("1080p", 1080), HD("720p", 720), SMALL("480p", 480), SOUND("Sound only, MP3");
+
+    val formatId: String
+        get() = when {
+            this == SOUND -> Formats.AUDIO
+            height == null -> Formats.COMPAT_DEFAULT
+            else -> "bv*[height<=?$height]+ba/b[height<=?$height]/${Formats.COMPAT_DEFAULT}"
+        }
+
+    /** Shown on the download. */
+    val quality: String get() = if (this == SOUND) "Audio MP3" else if (height == null) "Best" else label
+}
 
 data class PlaylistState(
     val isLoading: Boolean = true,
     val info: PlaylistInfo? = null,
     val error: String? = null,
-    val selectedIds: Set<Int> = emptySet(), // indices
+    val format: ListFormat = ListFormat.BEST,
+    /** Positions in the list. */
+    val selected: Set<Int> = emptySet(),
+    /** Already on the phone as video, and as sound. */
+    val videosHere: Set<Int> = emptySet(),
+    val soundsHere: Set<Int> = emptySet(),
     val downloadStarted: Boolean = false,
-)
+) {
+    val here: Set<Int> get() = if (format == ListFormat.SOUND) soundsHere else videosHere
+
+    /** Nothing is fetched twice unless asked for. */
+    fun withFormat(format: ListFormat): PlaylistState {
+        val untouched = selected.isNotEmpty() && selected == all - here
+        return copy(format = format).let { if (untouched) it.copy(selected = it.all - it.here) else it }
+    }
+
+    val all: Set<Int> get() = info?.entries?.indices?.toSet().orEmpty()
+}
+
+private const val CHOSEN_AT_FIRST = 100
+
+/** Where people come for the music. */
+internal fun isMusicSite(url: String): Boolean {
+    val host = try { URI(url).host } catch (_: URISyntaxException) { null }?.lowercase() ?: return false
+    return listOf("music.youtube.com", "soundcloud.com", "bandcamp.com", "mixcloud.com", "audiomack.com").any { host == it || host.endsWith(".$it") }
+}
 
 @HiltViewModel
 class PlaylistViewModel @Inject constructor(
@@ -40,66 +84,54 @@ class PlaylistViewModel @Inject constructor(
     val state = _state.asStateFlow()
 
     init {
-        extractPlaylist()
+        load()
     }
 
-    private fun extractPlaylist() {
+    fun load() {
         viewModelScope.launch {
-            _state.value = PlaylistState(isLoading = true)
-            try {
+            _state.value = PlaylistState()
+            _state.value = try {
                 val info = extractor.extractPlaylist(url)
-                _state.value = PlaylistState(
-                    isLoading = false,
-                    info = info,
-                    selectedIds = info.entries.indices.toSet(), // all selected by default
+                val done = repository.observeAll().first().filter { it.status == DownloadStatus.COMPLETED && !it.fileMissing }
+                fun here(sound: Boolean) = done.filter { it.isAudioOnly == sound }.map(Download::url).toSet()
+                    .let { links -> info.entries.indices.filter { info.entries[it].url in links }.toSet() }
+                val state = PlaylistState(
+                    isLoading = false, info = info, videosHere = here(sound = false), soundsHere = here(sound = true),
+                    format = if (isMusicSite(url)) ListFormat.SOUND else ListFormat.BEST,
                 )
+                // A whole channel is rarely wanted by accident
+                state.copy(selected = if (info.entries.size > CHOSEN_AT_FIRST) emptySet() else state.all - state.here)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _state.value = PlaylistState(
-                    isLoading = false,
-                    error = errorMessage(e),
-                )
+                PlaylistState(isLoading = false, error = errorMessage(e))
             }
         }
     }
 
-    fun toggleEntry(index: Int) {
-        val current = _state.value.selectedIds.toMutableSet()
-        if (index in current) current.remove(index) else current.add(index)
-        _state.value = _state.value.copy(selectedIds = current)
-    }
+    fun choose(format: ListFormat) = _state.update { it.withFormat(format) }
 
-    fun selectAll() {
-        val info = _state.value.info ?: return
-        _state.value = _state.value.copy(selectedIds = info.entries.indices.toSet())
-    }
+    fun toggle(index: Int) = _state.update { it.copy(selected = if (index in it.selected) it.selected - index else it.selected + index) }
 
-    fun deselectAll() {
-        _state.value = _state.value.copy(selectedIds = emptySet())
-    }
+    fun toggleAll() = _state.update { it.copy(selected = if (it.selected == it.all) emptySet() else it.all) }
 
     fun downloadSelected() {
-        val info = _state.value.info ?: return
-        val selected = _state.value.selectedIds
-        if (selected.isEmpty() || submitted) return
+        val now = _state.value
+        val info = now.info ?: return
+        if (now.selected.isEmpty() || submitted) return
         submitted = true
-
         val source = VideoSource.fromUrl(url)
-
         viewModelScope.launch {
-            val requests = selected.sorted().map { index ->
+            val requests = now.selected.sorted().map { index ->
                 val entry = info.entries[index]
                 NewDownload(
                     url = entry.url, title = entry.title, thumbnail = entry.thumbnail, source = source,
-                    formatId = Formats.COMPAT_DEFAULT, quality = "Best", isAudioOnly = false,
+                    formatId = now.format.formatId, quality = now.format.quality, isAudioOnly = now.format == ListFormat.SOUND,
                     playlistId = url, playlistTitle = info.title,
                 )
             }
             repository.enqueue(*requests.toTypedArray())
-            _state.value = _state.value.copy(downloadStarted = true)
+            _state.update { it.copy(downloadStarted = true) }
         }
     }
-
-    fun retry() = extractPlaylist()
 }

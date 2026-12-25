@@ -31,7 +31,7 @@ import com.raouf.grabit.ui.components.DownloadListItem
 fun PlaylistDetailScreen(
     onBack: () -> Unit,
     onPlay: (Download) -> Unit,
-    onWatchOnline: (Download) -> Unit,
+    onWatch: (Download) -> Unit,
     viewModel: PlaylistDetailViewModel = hiltViewModel(),
 ) {
     val downloads by viewModel.downloads.collectAsStateWithLifecycle()
@@ -57,7 +57,7 @@ fun PlaylistDetailScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             items(downloads, key = { it.id }) { download ->
-                DownloadListItem(download, viewModel.actions, onPlay, onWatchOnline, Modifier.animateItem())
+                DownloadListItem(download, viewModel.actions, onPlay, onWatch, Modifier.animateItem())
             }
         }
     }

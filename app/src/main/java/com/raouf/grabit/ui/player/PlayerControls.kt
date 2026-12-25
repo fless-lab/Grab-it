@@ -1,5 +1,10 @@
 package com.raouf.grabit.ui.player
 
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.material.icons.rounded.PhotoCamera
 import android.media.AudioManager
 import androidx.activity.ComponentActivity
@@ -181,6 +186,12 @@ internal fun VideoControls(
         }
     }
     LaunchedEffect(visible) { onVisibility(visible) }
+    val limit = extras.watch?.availableMs
+    fun forward(): Boolean {
+        val there = limit == null || player.currentPosition + SKIP_MS < limit
+        if (there) player.skip(SKIP_MS) else hint = "Not downloaded yet"
+        return there
+    }
     LaunchedEffect(hint) {
         if (hint != null) {
             delay(900)
@@ -188,6 +199,8 @@ internal fun VideoControls(
         }
     }
 
+    // The gestures outlive the state they were set up with
+    val jump by rememberUpdatedState(::forward)
     Box(
         Modifier
             .fillMaxSize()
@@ -220,7 +233,7 @@ internal fun VideoControls(
                                 onDoubleTap = { at ->
                                     when {
                                         at.x < size.width / 3f -> { player.skip(-SKIP_MS); hint = "−10 s" }
-                                        at.x > size.width * 2 / 3f -> { player.skip(SKIP_MS); hint = "+10 s" }
+                                        at.x > size.width * 2 / 3f -> if (jump()) hint = "+10 s"
                                         else -> player.togglePlay()
                                     }
                                 },
@@ -235,9 +248,10 @@ internal fun VideoControls(
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f))) {
                 Box(Modifier.fillMaxSize().stableBarsPadding()) {
                     TopBar(title, onBack, onPip, { sheet = Sheet.QUEUE }.takeIf { extras.queue.size > 1 }, extras.onCapture, Modifier.align(Alignment.TopCenter))
-                    CenterButtons(player, ui, extras, Modifier.align(Alignment.Center))
+                    CenterButtons(player, ui, extras, Modifier.align(Alignment.Center)) { forward() }
                     Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
-                        SeekBar(player, ui, Modifier.padding(horizontal = 16.dp))
+                        extras.watch?.let { WatchLine(it, extras.onResumeDownload, Modifier.padding(horizontal = 16.dp)) }
+                        SeekBar(player, ui, limit, Modifier.padding(horizontal = 16.dp))
                         Row(
                             Modifier.fillMaxWidth().padding(horizontal = 4.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -263,6 +277,9 @@ internal fun VideoControls(
             }
         }
         if (ui.buffering && ui.wantsToPlay && !(visible && !locked)) Buffering(Modifier.align(Alignment.Center))
+        // Everything that arrived has been watched
+        if (ui.buffering && ui.wantsToPlay && limit != null && ui.position > limit - 5_000) Hint(caughtUp(extras.watch))
+        else
         (if (fast) "2×" else hint)?.let { Hint(it) }
     }
     Sheets(sheet, extras) { sheet = null }
@@ -284,8 +301,9 @@ internal fun AudioControls(player: Player, extras: PlayerExtrasState, modifier: 
     val ui = rememberPlayerUi(player)
     var sheet by remember { mutableStateOf<Sheet?>(null) }
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        SeekBar(player, ui, Modifier.padding(horizontal = 24.dp))
-        CenterButtons(player, ui, extras, Modifier.padding(vertical = 8.dp))
+        extras.watch?.let { WatchLine(it, extras.onResumeDownload, Modifier.padding(horizontal = 24.dp)) }
+        SeekBar(player, ui, extras.watch?.availableMs, Modifier.padding(horizontal = 24.dp))
+        CenterButtons(player, ui, extras, Modifier.padding(vertical = 8.dp)) { player.skip(SKIP_MS) }
         Row(verticalAlignment = Alignment.CenterVertically) {
             ControlButton(Icons.Rounded.Tune, "Sound and playback") { sheet = Sheet.SOUND }
             SpeedMenu(player, ui) {}
@@ -310,7 +328,7 @@ private fun TopBar(title: String, onBack: () -> Unit, onPip: (() -> Unit)?, onQu
 }
 
 @Composable
-private fun CenterButtons(player: Player, ui: PlayerUi, extras: PlayerExtrasState, modifier: Modifier) {
+private fun CenterButtons(player: Player, ui: PlayerUi, extras: PlayerExtrasState, modifier: Modifier, onForward: () -> Unit) {
     val several = extras.queue.size > 1
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(if (several) 14.dp else 28.dp), verticalAlignment = Alignment.CenterVertically) {
         if (several) ControlButton(Icons.Rounded.SkipPrevious, "Previous", iconSize = 36.dp, onClick = extras.onPrevious)
@@ -333,17 +351,18 @@ private fun CenterButtons(player: Player, ui: PlayerUi, extras: PlayerExtrasStat
                 }
             }
         }
-        ControlButton(Icons.Rounded.Forward10, "Forward 10 seconds", iconSize = 36.dp) { player.skip(SKIP_MS) }
+        ControlButton(Icons.Rounded.Forward10, "Forward 10 seconds", iconSize = 36.dp, onClick = onForward)
         if (several) ControlButton(Icons.Rounded.SkipNext, "Next", iconSize = 36.dp, onClick = extras.onNext)
     }
 }
 
 @Composable
-private fun SeekBar(player: Player, ui: PlayerUi, modifier: Modifier) {
+private fun SeekBar(player: Player, ui: PlayerUi, limitMs: Long?, modifier: Modifier) {
     var dragged by remember { mutableStateOf<Float?>(null) }
     val total = ui.duration.toFloat()
     val shown = dragged ?: if (total > 0) (ui.position / total).coerceIn(0f, 1f) else 0f
     val accent = MaterialTheme.colorScheme.primary
+    val here = if (limitMs == null || total <= 0) null else (limitMs / total).coerceIn(shown.coerceAtMost(1f), 1f)
     Column(modifier) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(formatClock((shown * total).toLong()), color = Color.White, style = MaterialTheme.typography.labelMedium)
@@ -351,12 +370,18 @@ private fun SeekBar(player: Player, ui: PlayerUi, modifier: Modifier) {
         }
         Slider(
             value = shown,
-            onValueChange = { dragged = it },
+            onValueChange = { dragged = if (here == null) it else it.coerceAtMost(here) },
             onValueChangeFinished = {
                 dragged?.let { player.seekTo((it * total).toLong()); ui.position = (it * total).toLong() }
                 dragged = null
             },
-            modifier = Modifier.systemGestureExclusion(),
+            // What has arrived is brighter than what is still to come
+            modifier = Modifier.systemGestureExclusion().drawBehind {
+                if (here != null) {
+                    val thick = 16.dp.toPx()
+                    drawRoundRect(Color.White.copy(alpha = 0.3f), Offset(0f, (size.height - thick) / 2), Size(size.width * here, thick), CornerRadius(thick / 2))
+                }
+            },
             enabled = total > 0,
             colors = SliderDefaults.colors(
                 thumbColor = accent, activeTrackColor = accent, inactiveTrackColor = Color.White.copy(alpha = 0.25f),

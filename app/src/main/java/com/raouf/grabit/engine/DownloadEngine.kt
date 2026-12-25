@@ -295,6 +295,7 @@ class DownloadEngine @Inject constructor(
         if (row.title.isBlank() || row.title == row.url) {
             dao.setInfo(id, prepared.title ?: row.title, row.thumbnail ?: prepared.thumbnail)
         }
+        prepared.note?.let { withContext(Dispatchers.IO) { it.write(dir) } }
         prepared.totalBytes?.let { dao.setBytes(id, row.downloadedBytes, it, row.progress) }
         if (!hasRoom(id, prepared.totalBytes)) {
             transition(id, DownloadStatus.WAITING, wait = WaitReason.STORAGE)

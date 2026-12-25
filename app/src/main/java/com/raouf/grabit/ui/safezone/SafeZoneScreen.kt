@@ -1,5 +1,7 @@
 package com.raouf.grabit.ui.safezone
 
+import com.raouf.grabit.ui.player.PlayerActivity
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,6 +40,7 @@ fun SafeZoneScreen(
     onDownloadClick: (com.raouf.grabit.domain.model.Download) -> Unit,
     viewModel: SafeZoneViewModel = hiltViewModel(),
 ) {
+    val context = LocalContext.current
     val downloads by viewModel.hiddenDownloads.collectAsStateWithLifecycle()
 
     Column(
@@ -90,7 +93,7 @@ fun SafeZoneScreen(
             ) {
                 items(downloads, key = { it.id }) { download ->
                     DownloadListItem(
-                        download, viewModel.actions, onPlay = onDownloadClick, onWatchOnline = {},
+                        download, viewModel.actions, onPlay = onDownloadClick, onWatch = { PlayerActivity.watchNow(context, it) },
                         modifier = Modifier.animateItem(),
                     )
                 }

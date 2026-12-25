@@ -1,7 +1,11 @@
 package com.raouf.grabit.ui.preview
 
+import com.raouf.grabit.ui.formatBytes
+import com.raouf.grabit.ui.components.ChoiceChip
 import com.raouf.grabit.domain.model.siteNameOf
 import com.raouf.grabit.domain.model.VideoSource
+import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -64,6 +68,7 @@ fun PreviewScreen(
     onBack: () -> Unit,
     onDownloadStarted: () -> Unit = onBack,
     onOpenInBrowser: (String) -> Unit = {},
+    onOpenList: (String) -> Unit = {},
     viewModel: PreviewViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -223,7 +228,13 @@ fun PreviewScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
 
-                    Spacer(Modifier.height(24.dp))
+                    info.listUrl?.let { list ->
+                        TextButton({ onOpenList(list) }, contentPadding = PaddingValues(vertical = 8.dp)) {
+                            Icon(Icons.AutoMirrored.Rounded.PlaylistPlay, null, Modifier.size(20.dp))
+                            Text("See the whole list", Modifier.padding(start = 8.dp))
+                        }
+                    }
+                    Spacer(Modifier.height(if (info.listUrl == null) 24.dp else 12.dp))
 
                     // Video formats
                     val videoFormats = info.formats.filter { !it.isAudioOnly }
@@ -406,39 +417,7 @@ private fun FormatChip(
     selected: Boolean,
     onClick: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(8.dp)
-    val label = buildString {
-        append(format.quality)
-        if (format.filesize != null && format.filesize > 0) {
-            append("  ")
-            append(formatFileSize(format.filesize))
-        }
-    }
-    Box(
-        modifier = Modifier
-            .clip(shape)
-            .then(
-                if (selected) Modifier
-                    .background(MaterialTheme.colorScheme.primaryContainer)
-                    .border(1.dp, MaterialTheme.colorScheme.primary, shape)
-                else Modifier
-                    .background(MaterialTheme.colorScheme.surfaceVariant)
-            )
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 8.dp)
-            .animateContentSize(),
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelLarge,
-            color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
-        )
-    }
+    val size = format.filesize?.takeIf { it > 0 }?.let { "  ${formatBytes(it)}" }.orEmpty()
+    ChoiceChip(format.quality + size, selected, onClick)
 }
 
-private fun formatFileSize(bytes: Long): String = when {
-    bytes >= 1_073_741_824 -> "%.1f GB".format(bytes / 1_073_741_824.0)
-    bytes >= 1_048_576 -> "%.0f MB".format(bytes / 1_048_576.0)
-    bytes >= 1_024 -> "%.0f KB".format(bytes / 1_024.0)
-    else -> "$bytes B"
-}

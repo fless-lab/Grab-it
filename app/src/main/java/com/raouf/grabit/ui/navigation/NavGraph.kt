@@ -145,7 +145,7 @@ fun GrabitNavGraph(
                     }
                 },
                 onPlay = { PlayerActivity.play(context, it) },
-                onWatchOnline = { PlayerActivity.watchOnline(context, it) },
+                onWatch = { PlayerActivity.watchNow(context, it) },
                 onNavigateToPlaylistDetail = { playlistId ->
                     navController.navigate(Routes.playlistDetail(playlistId))
                 },
@@ -164,6 +164,7 @@ fun GrabitNavGraph(
         ) {
             PreviewScreen(
                 onOpenInBrowser = { url -> navController.navigate(Routes.browser(url)) },
+                onOpenList = { url -> navController.navigate(Routes.playlist(url)) },
                 onBack = { navController.popBackStack() },
                 onDownloadStarted = {
                     navController.navigate(Routes.HOME) {
@@ -190,7 +191,7 @@ fun GrabitNavGraph(
             PlaylistDetailScreen(
                 onBack = { navController.popBackStack() },
                 onPlay = { PlayerActivity.play(context, it) },
-                onWatchOnline = { PlayerActivity.watchOnline(context, it) },
+                onWatch = { PlayerActivity.watchNow(context, it) },
             )
         }
 
