@@ -2,6 +2,9 @@ package com.raouf.grabit.ui.player
 
 import java.io.InputStream
 import java.io.ByteArrayOutputStream
+import android.graphics.Typeface
+import android.view.accessibility.CaptioningManager
+import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.SubtitleView
 import androidx.media3.common.Tracks
 import androidx.media3.common.TrackSelectionOverride
@@ -129,6 +132,11 @@ class PlayerActivity : ComponentActivity() {
         private const val ACTION_PIP_FORWARD = "com.raouf.grabit.PIP_FORWARD"
         private const val ACTION_PIP_REWIND = "com.raouf.grabit.PIP_REWIND"
         private const val SKIP_MS = 10_000L
+        /** White with a black edge: readable on any picture without a box hiding it. */
+        private val OUTLINED = CaptionStyleCompat(
+            android.graphics.Color.WHITE, android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT,
+            CaptionStyleCompat.EDGE_TYPE_OUTLINE, android.graphics.Color.BLACK, Typeface.DEFAULT_BOLD,
+        )
         private const val MAX_SUBTITLE_BYTES = 5_000_000
 
         private const val ACTION_SHOW = "com.raouf.grabit.SHOW_PLAYER"
@@ -187,7 +195,14 @@ class PlayerActivity : ComponentActivity() {
     private var subtitleDelay by mutableLongStateOf(0L)
     private var subtitleJob: Job? = null
     private var playerView: PlayerView? = null
-    private val pickSubtitles = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(::openSubtitles) }
+    private val pickSubtitles = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (resumeAfterPick) exoPlayer?.play()
+        resumeAfterPick = false
+        uri?.let(::openSubtitles)
+    }
+
+    /** Nobody watches while choosing a file, even when the video may go on in the background. */
+    private var resumeAfterPick = false
     private var queue by mutableStateOf<List<QueueItem>>(emptyList())
     private var queueIndex by mutableIntStateOf(0)
     private var title by mutableStateOf("")
@@ -573,6 +588,8 @@ class PlayerActivity : ComponentActivity() {
                                             resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
                                             setBackgroundColor(Color.Black.toArgb())
                                             setShutterBackgroundColor(Color.Black.toArgb())
+                                            // Whoever set up captions in Android's own settings keeps their look
+                                            if (ctx.getSystemService(CaptioningManager::class.java)?.isEnabled != true) subtitleView?.setStyle(OUTLINED)
                                         }
                                     },
                                     update = { view ->
@@ -677,7 +694,7 @@ class PlayerActivity : ComponentActivity() {
         onLoopEnd = { exoPlayer?.let { if (it.currentPosition > (loopStart ?: 0L)) { loopEnd = it.currentPosition; loopStart = loopStart ?: 0L } } },
         onLoopClear = ::clearLoop,
         subtitleFile = added?.name, subtitleSize = subtitleSize, subtitleDelay = subtitleDelay,
-        onPickSubtitles = { pickSubtitles.launch(arrayOf("*/*")) },
+        onPickSubtitles = { resumeAfterPick = exoPlayer?.isPlaying == true; exoPlayer?.pause(); pickSubtitles.launch(arrayOf("*/*")) },
         onSubtitleSize = { subtitleSize = it.coerceIn(0.5f, 2.5f); choices.subtitleSize = subtitleSize },
         onSubtitleDelay = ::moveSubtitles,
         onCapture = ::savePicture.takeIf { !hidden && !isAudioOnly },
@@ -736,7 +753,8 @@ class PlayerActivity : ComponentActivity() {
         subtitledItem = item.mediaId
         player.replaceMediaItem(
             player.currentMediaItemIndex,
-            item.buildUpon().setSubtitleConfigurations(
+            // Without a new key the player only updates the title and never reads the added file
+            item.buildUpon().setCustomCacheKey(copy.name).setSubtitleConfigurations(
                 listOf(MediaItem.SubtitleConfiguration.Builder(Uri.fromFile(copy)).setMimeType(file.mimeType).setLabel(file.name).build()),
             ).build(),
         )

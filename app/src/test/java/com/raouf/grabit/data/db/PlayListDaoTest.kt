@@ -46,6 +46,22 @@ class PlayListDaoTest {
         db.close()
     }
 
+    @Test
+    fun onlyPlayableVisibleFilesNotYetInTheListAreOffered() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(ctx, AppDatabase::class.java).allowMainThreadQueries().build()
+        val dao = db.playListDao()
+        fun ready(id: Long) = file(id).copy(filePath = "/f$id", completedAt = id)
+        listOf(
+            ready(1), ready(2), ready(3), ready(4).copy(isHidden = true), ready(5).copy(fileMissing = true), ready(6).copy(status = "PAUSED"), file(7),
+        ).forEach { db.downloadDao().insert(it) }
+        val list = dao.create(PlayListEntity(name = "Evening"))
+        assertEquals(listOf(3L, 2L, 1L), dao.observeOthers(list).first().map { it.id })
+        dao.addAll(list, listOf(2, 3))
+        assertEquals(listOf(2L, 3L), dao.observeItems(list).first().map { it.id })
+        assertEquals(listOf(1L), dao.observeOthers(list).first().map { it.id })
+        db.close()
+    }
+
     /** Built from the exported schema of the version people have today. */
     @Test
     fun updatingFromVersion7KeepsTheDownloads() = runBlocking {

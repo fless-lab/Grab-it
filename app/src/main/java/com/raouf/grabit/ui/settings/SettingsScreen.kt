@@ -23,6 +23,11 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.raouf.grabit.data.security.BiometricHelper
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -116,7 +121,16 @@ fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
         }
 
         Group("Privacy") {
-            Toggle("Lock Grab'it", "Asks for your fingerprint or your phone's code", viewModel.appLock.collectAsStateWithLifecycle().value, viewModel::setAppLock)
+            // Without a lock on the phone nothing could be asked: never look protected when it isn't
+            var lockable by remember { mutableStateOf(BiometricHelper.isAvailable(context)) }
+            LifecycleResumeEffect(Unit) {
+                lockable = BiometricHelper.isAvailable(context)
+                onPauseOrDispose { }
+            }
+            Toggle(
+                "Lock Grab'it", if (lockable) "Asks for your fingerprint or your phone's code" else "Set a code or a fingerprint in Android's settings first",
+                lockable && viewModel.appLock.collectAsStateWithLifecycle().value, viewModel::setAppLock, enabled = lockable,
+            )
             Toggle(
                 "Keep out of the gallery", if (folder != null) "Gallery apps don't see your downloads" else "Choose your own folder first, under Downloads",
                 viewModel.hideFromGallery.collectAsStateWithLifecycle().value, viewModel::setHideFromGallery, enabled = folder != null,

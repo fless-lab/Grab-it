@@ -46,6 +46,17 @@ interface PlayListDao {
     )
     suspend fun add(listId: Long, downloadId: Long)
 
+    /** In the order given, after what is already there. */
+    @Transaction
+    suspend fun addAll(listId: Long, downloadIds: List<Long>) = downloadIds.forEach { add(listId, it) }
+
+    /** What can still be put in this list. */
+    @Query(
+        "SELECT * FROM downloads WHERE isHidden = 0 AND status = 'COMPLETED' AND fileMissing = 0 AND filePath IS NOT NULL " +
+            "AND id NOT IN (SELECT downloadId FROM play_list_items WHERE listId = :id) ORDER BY completedAt DESC, id DESC",
+    )
+    fun observeOthers(id: Long): Flow<List<DownloadEntity>>
+
     @Query("DELETE FROM play_list_items WHERE listId = :listId AND downloadId = :downloadId")
     suspend fun remove(listId: Long, downloadId: Long)
 

@@ -1,5 +1,11 @@
 package com.raouf.grabit.ui.lists
 
+import android.widget.Toast
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.foundation.text.KeyboardOptions
@@ -102,16 +108,57 @@ fun ListsScreen(onOpen: (Long) -> Unit, viewModel: ListsViewModel = hiltViewMode
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddToListSheet(download: Download, onDismiss: () -> Unit, viewModel: ListsViewModel = hiltViewModel()) {
+    val context = LocalContext.current
     val lists = viewModel.lists.collectAsStateWithLifecycle().value.orEmpty()
     var naming by rememberSaveable { mutableStateOf(false) }
     ModalBottomSheet(onDismiss) {
         LazyColumn(contentPadding = PaddingValues(16.dp, 0.dp, 16.dp, 32.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             item { Text("Add to a list", Modifier.padding(bottom = 8.dp), style = MaterialTheme.typography.titleMedium) }
             item { NewListRow { naming = true } }
-            items(lists, key = { it.id }) { ListRow(it) { viewModel.add(it.id, download.id); onDismiss() } }
+            items(lists, key = { it.id }) {
+                ListRow(it) {
+                    viewModel.add(it.id, download.id)
+                    Toast.makeText(context, "Added to ${it.name}", Toast.LENGTH_SHORT).show()
+                    onDismiss()
+                }
+            }
         }
     }
     if (naming) NameDialog("New list", "", { naming = false }) { viewModel.create(it, download.id); naming = false; onDismiss() }
+}
+
+/** Files join the list in the order they are ticked. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AddFilesSheet(files: List<Download>?, onDismiss: () -> Unit, onAdd: (List<Long>) -> Unit) {
+    var chosen by rememberSaveable { mutableStateOf(listOf<Long>()) }
+    ModalBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Text("Add files", Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp), style = MaterialTheme.typography.titleMedium)
+        if (files?.isEmpty() == true) Text(
+            "Everything you downloaded is already in this list.", Modifier.padding(16.dp, 8.dp, 16.dp, 32.dp),
+            style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        LazyColumn(Modifier.weight(1f, fill = false), contentPadding = PaddingValues(16.dp, 0.dp, 16.dp, 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            items(files.orEmpty(), key = { it.id }) { file ->
+                val ticked = file.id in chosen
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                        .toggleable(ticked, role = Role.Checkbox) { chosen = if (it) chosen + file.id else chosen - file.id }.padding(vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Picture(file.picture, if (file.isAudioOnly) Icons.Rounded.AudioFile else Icons.Rounded.VideoFile)
+                    Text(
+                        file.title, Modifier.weight(1f).padding(horizontal = 12.dp), maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                    Checkbox(ticked, null, Modifier.padding(end = 8.dp))
+                }
+            }
+        }
+        if (files?.isNotEmpty() == true) Button(
+            { onAdd(chosen) }, Modifier.fillMaxWidth().padding(16.dp).height(48.dp), enabled = chosen.isNotEmpty(), shape = RoundedCornerShape(12.dp),
+        ) { Text(if (chosen.isEmpty()) "Choose files" else "Add ${filesLabel(chosen.size)}") }
+    }
 }
 
 @Composable
@@ -173,6 +220,7 @@ fun ListDetailScreen(onBack: () -> Unit, onPlay: (Download, listId: Long) -> Uni
     val items = viewModel.items.collectAsStateWithLifecycle().value
     var renaming by rememberSaveable { mutableStateOf(false) }
     var deleting by rememberSaveable { mutableStateOf(false) }
+    var adding by rememberSaveable { mutableStateOf(false) }
     fun playable(file: Download) = file.status == DownloadStatus.COMPLETED && !file.fileMissing && file.filePath != null
 
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
@@ -180,16 +228,17 @@ fun ListDetailScreen(onBack: () -> Unit, onPlay: (Download, listId: Long) -> Uni
             title = { Text(name.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleLarge) },
             navigationIcon = { IconButton(onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") } },
             actions = {
+                IconButton({ adding = true }) { Icon(Icons.Rounded.Add, "Add files") }
                 IconButton({ renaming = true }) { Icon(Icons.Rounded.Edit, "Rename") }
                 IconButton({ deleting = true }) { Icon(Icons.Rounded.Delete, "Delete the list") }
             },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
         )
         if (items == null) return@Column
-        if (items.isEmpty()) Text(
-            "This list is empty. In Downloads, open a file's menu and choose \u201CAdd to a list\u201D.",
-            Modifier.fillMaxWidth().padding(24.dp), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        if (items.isEmpty()) Column(Modifier.fillMaxWidth().padding(24.dp), Arrangement.spacedBy(16.dp)) {
+            Text("This list is empty.", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Button({ adding = true }, Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(12.dp)) { Text("Add files") }
+        }
         else Button(
             { items.firstOrNull(::playable)?.let { onPlay(it, viewModel.id) } },
             Modifier.fillMaxWidth().padding(16.dp, 4.dp).height(48.dp), enabled = items.any(::playable), shape = RoundedCornerShape(12.dp),
@@ -226,6 +275,7 @@ fun ListDetailScreen(onBack: () -> Unit, onPlay: (Download, listId: Long) -> Uni
             }
         }
     }
+    if (adding) AddFilesSheet(viewModel.others.collectAsStateWithLifecycle().value, { adding = false }) { viewModel.addAll(it); adding = false }
     if (renaming) NameDialog("Rename", name.orEmpty(), { renaming = false }) { viewModel.rename(it); renaming = false }
     if (deleting) AlertDialog(
         onDismissRequest = { deleting = false },

@@ -111,7 +111,7 @@ private fun EqualizerPart(equalizer: SoundEqualizer) {
                 band.gain.toFloat(), { equalizer.set(index, (it / 100).roundToInt() * 100) }, Modifier.weight(1f).height(40.dp),
                 valueRange = -equalizer.limit.toFloat()..equalizer.limit.toFloat(),
             )
-            Text("%+d dB".format(band.gain / 100), Modifier.width(56.dp), textAlign = TextAlign.End, style = MaterialTheme.typography.labelMedium)
+            Text(if (band.gain == 0) "0 dB" else "%+d dB".format(band.gain / 100), Modifier.width(56.dp), textAlign = TextAlign.End, style = MaterialTheme.typography.labelMedium)
         }
     }
 }
@@ -126,7 +126,7 @@ internal fun SubtitlesSheet(state: PlayerExtrasState, onDismiss: () -> Unit) {
             Button({ onDismiss(); state.onPickSubtitles() }) { Text(if (state.subtitleFile == null) "Open a file" else "Open another file") }
             Step("Size", "${(state.subtitleSize * 100).roundToInt()} %", { state.onSubtitleSize(state.subtitleSize - 0.1f) }) { state.onSubtitleSize(state.subtitleSize + 0.1f) }
             if (state.subtitleFile != null) {
-                Step("Timing", "%+.1f s".format(state.subtitleDelay / 1000f), { state.onSubtitleDelay(state.subtitleDelay - 500) }) { state.onSubtitleDelay(state.subtitleDelay + 500) }
+                Step("Timing", if (state.subtitleDelay == 0L) "0 s" else "%+.1f s".format(state.subtitleDelay / 1000f), { state.onSubtitleDelay(state.subtitleDelay - 500) }) { state.onSubtitleDelay(state.subtitleDelay + 500) }
                 Note("Press + if the words come too early.")
             }
         }

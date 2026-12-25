@@ -34,6 +34,10 @@ class ListDetailViewModel @Inject constructor(saved: SavedStateHandle, private v
     val items = dao.observeItems(id).map { rows -> rows.map { it.toDomain() } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
+    val others = dao.observeOthers(id).map { rows -> rows.map { it.toDomain() } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    fun addAll(downloadIds: List<Long>) = viewModelScope.launch { dao.addAll(id, downloadIds) }
     fun rename(name: String) = viewModelScope.launch { dao.rename(id, name.trim()) }
     fun remove(downloadId: Long) = viewModelScope.launch { dao.remove(id, downloadId) }
     fun swap(a: Long, b: Long) = viewModelScope.launch { dao.swap(id, a, b) }
