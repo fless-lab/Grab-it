@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Lets "Grab'it Audio" be offered directly in the share sheet, outside the app's grouped entry -->
+<!-- Offers "Grab'it" and "Grab'it Audio" directly in the share sheet, outside the app's grouped entry -->
 <shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
     <share-target android:targetClass="com.raouf.grabit.ShareReceiverActivity">
         <data android:mimeType="text/plain" />
-        <category android:name="com.raouf.grabit.category.SOUND" />
+        <category android:name="com.raouf.grabit.category.SHARE" />
     </share-target>
 </shortcuts>

@@ -41,7 +41,7 @@ class ShareReceiverActivity : ComponentActivity() {
         lifecycleScope.launch {
             // Choosing "Grab'it Audio" already says everything; a list or a torrent still asks which files
             val soundOnly = intent.component?.className?.endsWith(SOUND_ENTRY) == true ||
-                intent.getStringExtra(ShortcutManagerCompat.EXTRA_SHORTCUT_ID) == SoundShortcut.ID
+                intent.getStringExtra(ShortcutManagerCompat.EXTRA_SHORTCUT_ID) == ShareShortcuts.SOUND
             if ((soundOnly || prefs.quickMode.first()) && !isPlaylistUrl(url) && !isTorrentLink(url)) {
                 repository.enqueueLink(url, soundOnly)
                 val said = if (soundOnly) R.string.sound_added_to_grabit else R.string.added_to_grabit
