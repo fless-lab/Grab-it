@@ -14,20 +14,26 @@ Download videos from YouTube, Instagram, TikTok, Facebook, X, LinkedIn, Reddit a
 - **Watch while it downloads** -- start a film before it has fully arrived
 - **Reliable** -- waits for the network, resumes after the app was closed, checks files before handing them over
 - **Your rules** -- Wi-Fi only, only while charging, at chosen hours, speed limit
+- **Grab'it Audio** -- a second entry in the share sheet that keeps the sound only
 
 **Play**
 - **Full player** -- gestures, speed, audio tracks, subtitles, equalizer, volume boost, passage repeat, picture-in-picture
 - **Lists** -- your own playlists, listening with the screen off
+- **Keeps playing during a call**
 - **Opens files from other apps**
 
 **Find**
 - **Search** -- YouTube and SoundCloud from the app
-- **Built-in browser** -- tabs, ad blocking, no history kept, finds the media on a page
+- **Built-in browser** -- tabs that come back where you left them, favorites, ad blocking, no history kept, finds the media on a page
 
 **Private**
 - **Safe Zone and app lock** -- behind your fingerprint or PIN
 
 In English and French, with a dark and a light theme.
+
+## Ad blocking
+
+The browser blocks ads and trackers with [EasyList and EasyPrivacy](https://easylist.to) and Liste FR, refreshed every few days. The lists belong to their authors and keep their own licences (GPLv3 or CC BY-SA), see `app/src/main/assets/filters/NOTICE.txt`.
 
 ## Install
 
@@ -53,7 +59,3 @@ Grab'it is 100% free and open-source. If you find it useful:
 ## License
 
 MIT
-
-## Ad blocking
-
-The browser blocks ads and trackers with [EasyList and EasyPrivacy](https://easylist.to) and Liste FR, refreshed every few days. The lists belong to their authors and keep their own licences (GPLv3 or CC BY-SA), see `app/src/main/assets/filters/NOTICE.txt`.
