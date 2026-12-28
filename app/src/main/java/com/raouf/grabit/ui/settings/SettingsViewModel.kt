@@ -23,6 +23,7 @@ import javax.inject.Inject
 
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
+    private val tabStore: com.raouf.grabit.ui.browser.TabStore,
     private val prefs: UserPreferences,
     private val repository: DownloadRepository,
     private val gate: EngineGate,
@@ -48,6 +49,14 @@ class SettingsViewModel @Inject constructor(
 
     val staySignedIn = prefs.staySignedIn.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
     fun setStaySignedIn(v: Boolean) { viewModelScope.launch { prefs.setStaySignedIn(v) } }
+    val reopenTabs = prefs.reopenTabs.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
+    fun setReopenTabs(v: Boolean) {
+        viewModelScope.launch {
+            prefs.setReopenTabs(v)
+            // The browser may not have been opened since the app started
+            if (!v) tabStore.clear()
+        }
+    }
 
     private val _background = MutableStateFlow(player.background)
     val background = _background.asStateFlow()

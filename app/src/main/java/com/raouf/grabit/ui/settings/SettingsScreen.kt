@@ -141,6 +141,7 @@ fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
 
         Group(str(R.string.player_and_browser)) {
             Toggle(str(R.string.keep_videos_playing), str(R.string.the_sound_goes_on_when_the), viewModel.background.collectAsStateWithLifecycle().value, viewModel::setBackground)
+            Toggle(str(R.string.reopen_my_tabs), str(R.string.open_pages_come_back_until_closed), viewModel.reopenTabs.collectAsStateWithLifecycle().value, viewModel::setReopenTabs)
             Toggle(str(R.string.stay_signed_in_to_sites), str(R.string.history_is_never_kept_whatever_you), viewModel.staySignedIn.collectAsStateWithLifecycle().value, viewModel::setStaySignedIn)
             Toggle(str(R.string.notice_copied_links), str(R.string.offers_to_download_the_video_link), viewModel.clipboardMonitor.collectAsStateWithLifecycle().value, viewModel::setClipboardMonitor)
         }

@@ -36,6 +36,7 @@ class UserPreferences @Inject constructor(
         val APP_LOCK = booleanPreferencesKey("app_lock")
         val HIDE_FROM_GALLERY = booleanPreferencesKey("hide_from_gallery")
         val STAY_SIGNED_IN = booleanPreferencesKey("stay_signed_in")
+        val REOPEN_TABS = booleanPreferencesKey("reopen_tabs")
         val FAVORITES = stringPreferencesKey("favorites")
         val ADS_ALLOWED = stringSetPreferencesKey("ads_allowed_sites")
         val SKIPPED_VERSION_TAG = stringPreferencesKey("skipped_version_tag")
@@ -214,6 +215,8 @@ class UserPreferences @Inject constructor(
     }
 
     /** Browser sign-ins outlive the visit. Off: nothing of a visit is kept. */
+    val reopenTabs: Flow<Boolean> = context.dataStore.data.map { it[Keys.REOPEN_TABS] ?: true }
+    suspend fun setReopenTabs(v: Boolean) { context.dataStore.edit { it[Keys.REOPEN_TABS] = v } }
     val staySignedIn: Flow<Boolean> = context.dataStore.data.map { it[Keys.STAY_SIGNED_IN] ?: false }
     suspend fun setStaySignedIn(v: Boolean) { context.dataStore.edit { it[Keys.STAY_SIGNED_IN] = v } }
 }

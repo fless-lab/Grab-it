@@ -42,6 +42,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import kotlinx.coroutines.delay
 import java.net.URLEncoder
 
@@ -125,6 +128,16 @@ fun BrowserScreen(
             CookieManager.getInstance().flush()
         }
     }
+    // Leaving the screen or the app: what is open is written down, in case the app is ended meanwhile
+    val owner = LocalLifecycleOwner.current
+    DisposableEffect(owner) {
+        val watch = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_STOP) tabs.save() }
+        owner.lifecycle.addObserver(watch)
+        onDispose {
+            owner.lifecycle.removeObserver(watch)
+            tabs.save()
+        }
+    }
     BackHandler(enabled = !tab.home) { tab.back() }
 
     val grabbable = !tab.home && (videoDetected || tab.media.isNotEmpty())
@@ -134,7 +147,7 @@ fun BrowserScreen(
         if (tab.home) QuickLinksPage(
             tabCount = tabs.tabs.size, onTabs = ::showOverview, onSearch = { editing = true }, onOpen = ::navigateTo,
             favorites = favorites, onRemoveFavorite = { viewModel.toggleFavorite(it.url, it.name) },
-            left = tab.url.takeIf { tab.web != null && it.isNotEmpty() }?.let(::shownHost), onReturn = { tab.home = false },
+            left = tab.url.takeIf { it.isNotEmpty() }?.let(::shownHost), onReturn = { tab.home = false },
             staySignedIn = viewModel.staySignedIn.collectAsStateWithLifecycle().value,
             onStaySignedIn = viewModel::setStaySignedIn, onClearData = tabs::forgetSites,
         )

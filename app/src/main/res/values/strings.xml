@@ -429,4 +429,6 @@
         <item quantity="one">1 tab open</item>
         <item quantity="other">%1$d tabs open</item>
     </plurals>
+    <string name="reopen_my_tabs">Reopen my tabs</string>
+    <string name="open_pages_come_back_until_closed">Open pages come back until you close them or the browser. Where you went before is not kept</string>
 </resources>

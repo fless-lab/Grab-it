@@ -65,6 +65,8 @@ class BrowserTab(val id: Long, address: String = "") {
         internal set
     internal var usedAt = 0L
     internal var pruner: ScriptHandler? = null
+    /** How far down the page was, to go back there once it has loaded again. */
+    internal var scroll = 0
 
     fun found(item: FoundMedia?) {
         if (item != null && media.size < MAX_MEDIA && media.none { it.url == item.url }) media += item
@@ -73,6 +75,7 @@ class BrowserTab(val id: Long, address: String = "") {
     fun go(address: String) {
         url = address
         home = false
+        scroll = 0
         failed = false
         web?.loadUrl(address)
     }
@@ -95,8 +98,8 @@ interface PageHost {
 }
 
 /**
- * The open tabs. They outlive the browser's screen, so that looking at a preview or at the downloads loses nothing, and
- * go away with the app. Nothing about them is ever written down.
+ * The open tabs. They outlive the browser's screen, so that looking at a preview or at the downloads loses nothing. Unless
+ * the person says otherwise, the open pages are kept until they are closed, without the places visited before.
  */
 @Singleton
 class BrowserTabs @Inject constructor(
@@ -105,6 +108,7 @@ class BrowserTabs @Inject constructor(
     private val prefs: UserPreferences,
     private val dao: DownloadDao,
     private val filters: FilterLists,
+    private val store: TabStore,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var nextId = 1L
@@ -116,12 +120,40 @@ class BrowserTabs @Inject constructor(
     /** Sites where ads are let through. */
     var adsAllowed by mutableStateOf(emptySet<String>())
         private set
+    private var keep = true
 
     init {
         // The system may have ended the app before the last visit was erased
         scope.launch { eraseVisit() }
         scope.launch { prefs.adsAllowed.collect { adsAllowed = it } }
-        open()
+        scope.launch {
+            prefs.reopenTabs.collect {
+                keep = it
+                if (!it) store.clear()
+            }
+        }
+        restore()
+    }
+
+    /** The pages left open last time. Each one loads when it is first looked at. */
+    private fun restore() {
+        val saved = store.read() ?: run { open(); return }
+        saved.tabs.forEach { kept ->
+            tabs += BrowserTab(nextId++, kept.url).also {
+                it.title = kept.title
+                it.desktop = kept.desktop
+                it.home = kept.home
+                it.scroll = kept.scroll
+            }
+        }
+        show(tabs[saved.current])
+    }
+
+    /** Writes down the open pages: the app can be ended at any moment once it is left. */
+    fun save() {
+        if (!keep) return
+        val open = tabs.map { SavedTab(it.url, it.title, it.desktop, it.home, it.web?.scrollY ?: it.scroll) }
+        store.write(SavedTabs(open, tabs.indexOf(current).coerceAtLeast(0)))
     }
 
     fun blocksAds(url: String) = siteOf(hostOf(url)) !in adsAllowed
@@ -174,12 +206,14 @@ class BrowserTabs @Inject constructor(
         tabs.removeAt(at)
         release(tab)
         if (tab === current) tabs.getOrNull(at.coerceAtMost(tabs.lastIndex))?.let(::show) ?: run { open() }
+        save()
     }
 
     /** Ends the visit: every page closes, and unless the person stays signed in, sites forget them. */
     fun closeAll() {
         tabs.toList().forEach(::release)
         tabs.clear()
+        store.clear()
         open()
         scope.launch { eraseVisit() }
     }
@@ -220,6 +254,7 @@ class BrowserTabs @Inject constructor(
 
     private fun release(tab: BrowserTab) {
         val web = tab.web ?: return
+        tab.scroll = web.scrollY
         tab.web = null
         tab.pruner = null
         tab.generation++
@@ -360,12 +395,25 @@ class BrowserTabs @Inject constructor(
             view?.let { hideAds(tab, it) }
             if (tab.desktop) view?.evaluateJavascript(WIDE_PAGE_SCRIPT, null)
             skipYouTubeAds(view, url)
+            val target = tab.scroll
+            tab.scroll = 0
+            if (view != null && target > 0) scrollBack(tab, view, target, 0, SCROLL_TRIES)
         }
 
         override fun doUpdateVisitedHistory(view: WebView?, url: String?, isReload: Boolean) {
             super.doUpdateVisitedHistory(view, url, isReload)
             moveTo(view, url)
             skipYouTubeAds(view, url)
+        }
+
+        /** A page is often still growing when it says it has loaded. */
+        private fun scrollBack(tab: BrowserTab, web: WebView, target: Int, reached: Int, tries: Int) {
+            // Left, or already being read elsewhere: the reader decides
+            if (tab.web !== web || web.scrollY != reached) return
+            web.scrollTo(0, target)
+            val now = web.scrollY
+            if (now < target && tries > 1) web.postDelayed({ scrollBack(tab, web, target, now, tries - 1) }, SCROLL_WAIT)
+            else if (tab === current) host?.onBar(true)
         }
 
         /** The lists, and a short list of its own for the instant they aren't read yet. */
@@ -425,6 +473,8 @@ class BrowserTabs @Inject constructor(
         const val SNAP_WIDTH = 360
         const val SNAP_RATIO = 1.25f
         const val SCROLL_STEP = 12
+        const val SCROLL_TRIES = 12
+        const val SCROLL_WAIT = 250L
     }
 }
 

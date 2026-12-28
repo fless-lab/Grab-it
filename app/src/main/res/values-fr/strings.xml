@@ -428,4 +428,6 @@
         <item quantity="one">%1$d onglet ouvert</item>
         <item quantity="other">%1$d onglets ouverts</item>
     </plurals>
+    <string name="reopen_my_tabs">Rouvrir mes onglets</string>
+    <string name="open_pages_come_back_until_closed">Les pages ouvertes reviennent jusqu’à la fermeture des onglets ou du navigateur. L’historique n’est pas gardé</string>
 </resources>
