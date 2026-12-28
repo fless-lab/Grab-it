@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grab'it, the Android downloader that keeps videos on your phone</title>
+<meta name="description" content="Free and open source. Download videos, music, files and torrents on Android, and watch them offline.">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@600;800&family=Red+Hat+Text:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root { --bottle: #0E211B; --leaf: #2B4A3F; --saffron: #FFC145; --cream: #F1F5EE; --mist: #A9BFB4; }
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { font: 400 1.0625rem/1.65 "Red Hat Text", system-ui, sans-serif; color: var(--bottle); background: var(--cream); }
+h1, h2, h3 { font-family: "Red Hat Display", system-ui, sans-serif; line-height: 1.1; letter-spacing: -0.015em; }
+a { color: inherit; }
+a:focus-visible, button:focus-visible { outline: 3px solid var(--saffron); outline-offset: 3px; }
+.wrap { width: min(68rem, 100% - 3rem); margin-inline: auto; }
+[lang="fr"] .en, [lang="en"] .fr { display: none; }
+
+.dark { background: var(--bottle); color: var(--cream); }
+header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1.5rem 0; }
+.brand { display: flex; align-items: center; gap: .7rem; font: 800 1.35rem "Red Hat Display", sans-serif; }
+.brand img { width: 2.4rem; height: 2.4rem; border-radius: .6rem; box-shadow: 0 0 0 1px var(--leaf); }
+nav { display: flex; align-items: center; gap: 1.5rem; font-weight: 500; }
+nav a { text-decoration: none; color: var(--mist); }
+nav a:hover { color: var(--cream); }
+nav button { font: 500 .95rem "Red Hat Text", sans-serif; color: var(--cream); background: none; border: 1px solid var(--leaf); border-radius: 2rem; padding: .35rem .9rem; cursor: pointer; }
+
+.hero { display: grid; grid-template-columns: 1.1fr .9fr; gap: 3rem; align-items: center; padding-top: 3rem; }
+h1 { font-size: clamp(2.6rem, 6.5vw, 4.6rem); font-weight: 800; margin-bottom: 1.5rem; }
+.lead { font-size: 1.2rem; color: var(--mist); max-width: 32rem; margin-bottom: 2.25rem; }
+.get { display: inline-block; background: var(--saffron); color: var(--bottle); font-weight: 500; font-size: 1.1rem; text-decoration: none; border-radius: .9rem; padding: 1rem 1.6rem; }
+.get:hover { background: #ffce69; }
+.small { font-size: .95rem; color: var(--mist); margin-top: .9rem; }
+
+.phones { position: relative; height: 34rem; overflow: hidden; }
+.phone { position: absolute; width: 14rem; border-radius: 2rem; border: .45rem solid #1d3a30; background: #1d3a30; }
+.phone img { display: block; width: 100%; border-radius: 1.6rem; }
+.phone.front { left: 0; top: 3.5rem; z-index: 1; }
+.phone.back { right: 0; top: 0; }
+
+section { padding: 6rem 0; }
+h2 { font-size: clamp(1.9rem, 4vw, 2.75rem); font-weight: 800; margin-bottom: 3rem; max-width: 22ch; }
+.features { display: grid; grid-template-columns: 1fr 1fr; gap: 3rem 4rem; }
+.features h3 { font-size: 1.3rem; font-weight: 600; margin-bottom: .5rem; }
+.features p { color: #425c52; max-width: 28rem; }
+
+.share { background: #fff; }
+.share .wrap { display: grid; grid-template-columns: 1fr 1fr; gap: 3rem; align-items: center; }
+.share h2 { margin-bottom: 1.25rem; }
+.sheet { display: flex; justify-content: center; gap: 3rem; background: var(--bottle); color: var(--cream); border-radius: 1.75rem; padding: 2.5rem 1rem; font-weight: 500; text-align: center; }
+.sheet img { display: block; width: 4.5rem; height: 4.5rem; margin: 0 auto .75rem; border-radius: 50%; box-shadow: 0 0 0 1px var(--leaf); }
+
+ol { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2.5rem; list-style: none; counter-reset: step; }
+ol li { counter-increment: step; border-top: 2px solid var(--bottle); padding-top: 1.25rem; }
+ol li::before { content: counter(step); display: block; font: 800 2rem "Red Hat Display", sans-serif; margin-bottom: .5rem; }
+
+footer { padding: 4rem 0; }
+footer h2 { margin-bottom: 1.75rem; }
+.links { display: flex; flex-wrap: wrap; gap: 1.75rem; margin-top: 3rem; color: var(--mist); }
+
+@media (max-width: 52rem) {
+  .hero, .features, .share .wrap, ol { grid-template-columns: 1fr; }
+  .hero { padding-top: 1.5rem; }
+  .phones { height: 28rem; width: min(22rem, 100%); margin-inline: auto; }
+  .phone { width: 10.8rem; }
+  nav a { display: none; }
+  section { padding: 4rem 0; }
+}
+</style>
+</head>
+<body>
+
+<div class="dark">
+  <div class="wrap">
+    <header>
+      <div class="brand"><img src="logo.svg" alt="">Grab'it</div>
+      <nav>
+        <a href="#features"><span class="en">Features</span><span class="fr">Fonctions</span></a>
+        <a href="#install"><span class="en">Install</span><span class="fr">Installer</span></a>
+        <a href="https://github.com/fless-lab/Grab-it">GitHub</a>
+        <button type="button" id="lang"><span class="en">Français</span><span class="fr">English</span></button>
+      </nav>
+    </header>
+
+    <div class="hero">
+      <div>
+        <h1><span class="en">Keep it on your phone.</span><span class="fr">Gardez-le sur votre téléphone.</span></h1>
+        <p class="lead">
+          <span class="en">Grab'it downloads videos, music, files and torrents on Android, then plays them without a connection. Free, open source, no ads, no account.</span>
+          <span class="fr">Grab'it télécharge vidéos, musique, fichiers et torrents sur Android, puis les lit sans connexion. Gratuit, code ouvert, sans publicité ni compte.</span>
+        </p>
+        <a class="get" href="https://github.com/fless-lab/Grab-it/releases/latest/download/app-release.apk"><span class="en">Download for Android</span><span class="fr">Télécharger pour Android</span></a>
+        <p class="small"><span class="en">Android 8 or later, about 226 MB</span><span class="fr">Android 8 ou plus, environ 226 Mo</span></p>
+      </div>
+      <div class="phones">
+        <div class="phone back"><img class="en" src="img/en_quality.webp" alt="Choosing the quality of a video"><img class="fr" src="img/fr_quality.webp" alt="Choix de la qualité d’une vidéo"></div>
+        <div class="phone front"><img class="en" src="img/en_list.webp" alt="Videos kept on the phone"><img class="fr" src="img/fr_list.webp" alt="Vidéos gardées sur le téléphone"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<section id="features">
+  <div class="wrap">
+    <h2><span class="en">From the link to the last minute of the video</span><span class="fr">Du lien à la dernière minute de la vidéo</span></h2>
+    <div class="features">
+      <div>
+        <h3><span class="en">Videos from more than 1,000 sites</span><span class="fr">Des vidéos de plus de 1 000 sites</span></h3>
+        <p><span class="en">YouTube, Instagram, TikTok, Facebook, X, LinkedIn, Reddit and many more. Choose the quality, keep subtitles, or take a whole playlist.</span><span class="fr">YouTube, Instagram, TikTok, Facebook, X, LinkedIn, Reddit et bien d’autres. Choisissez la qualité, gardez les sous-titres ou prenez toute une playlist.</span></p>
+      </div>
+      <div>
+        <h3><span class="en">Downloads that finish</span><span class="fr">Des téléchargements qui aboutissent</span></h3>
+        <p><span class="en">They wait for the network, resume after the app was closed, and you can start watching before the end. Torrents and direct links work too.</span><span class="fr">Ils attendent le réseau, reprennent après la fermeture de l’application, et vous pouvez regarder avant la fin. Les torrents et les liens directs aussi.</span></p>
+      </div>
+      <div>
+        <h3><span class="en">A real player</span><span class="fr">Un vrai lecteur</span></h3>
+        <p><span class="en">Gestures, speed, subtitles, equalizer, volume boost, your own lists, and listening with the screen off. It keeps playing during a call.</span><span class="fr">Gestes, vitesse, sous-titres, égaliseur, volume amplifié, vos listes, et l’écoute écran éteint. La lecture continue pendant un appel.</span></p>
+      </div>
+      <div>
+        <h3><span class="en">A browser that stays out of the way</span><span class="fr">Un navigateur discret</span></h3>
+        <p><span class="en">It blocks ads, keeps your favorites, brings your tabs back where you left them, and keeps no history.</span><span class="fr">Il bloque les publicités, garde vos favoris, rouvre vos onglets là où vous les avez laissés, sans historique.</span></p>
+      </div>
+      <div>
+        <h3><span class="en">Private when you want</span><span class="fr">Privé quand vous voulez</span></h3>
+        <p><span class="en">Put files in the Safe Zone and lock the app behind your fingerprint or PIN.</span><span class="fr">Rangez des fichiers dans la Zone privée et verrouillez l’application avec votre empreinte ou votre code.</span></p>
+      </div>
+      <div>
+        <h3><span class="en">On your terms</span><span class="fr">À vos conditions</span></h3>
+        <p><span class="en">Wi-Fi only, only while charging, at night, or under a speed limit.</span><span class="fr">En Wi-Fi seulement, pendant la charge, la nuit, ou avec une limite de vitesse.</span></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="share">
+  <div class="wrap">
+    <div>
+      <h2><span class="en">Press Share, that's it</span><span class="fr">Appuyez sur Partager, c’est tout</span></h2>
+      <p><span class="en">In the app where you found the video, share it to Grab'it. Only want the music? Share it to Grab'it Audio.</span><span class="fr">Dans l’application où vous avez trouvé la vidéo, partagez-la vers Grab'it. Vous ne voulez que la musique ? Partagez-la vers Grab'it Audio.</span></p>
+    </div>
+    <div class="sheet">
+      <div><img src="logo.svg" alt="">Grab'it</div>
+      <div><img src="logo-audio.svg" alt="">Grab'it Audio</div>
+    </div>
+  </div>
+</section>
+
+<section id="install">
+  <div class="wrap">
+    <h2><span class="en">Three steps to install</span><span class="fr">Installer en trois étapes</span></h2>
+    <ol>
+      <li><span class="en">Download the file with the button above, on your phone.</span><span class="fr">Téléchargez le fichier avec le bouton ci-dessus, depuis votre téléphone.</span></li>
+      <li><span class="en">Open it. Android asks you to allow installing from your browser: allow it.</span><span class="fr">Ouvrez-le. Android demande d’autoriser l’installation depuis votre navigateur : acceptez.</span></li>
+      <li><span class="en">Open Grab'it once, then share your first video to it.</span><span class="fr">Ouvrez Grab'it une fois, puis partagez-lui votre première vidéo.</span></li>
+    </ol>
+  </div>
+</section>
+
+<footer class="dark">
+  <div class="wrap">
+    <h2><span class="en">Free, and it stays that way</span><span class="fr">Gratuit, et il le reste</span></h2>
+    <a class="get" href="https://github.com/fless-lab/Grab-it/releases/latest/download/app-release.apk"><span class="en">Download for Android</span><span class="fr">Télécharger pour Android</span></a>
+    <p class="small"><span class="en">Download only what you have the right to keep.</span><span class="fr">Ne téléchargez que ce que vous avez le droit de garder.</span></p>
+    <div class="links">
+      <a href="https://github.com/fless-lab/Grab-it">GitHub</a>
+      <a href="https://ko-fi.com/abdouraoufatarmla"><span class="en">Support the project</span><span class="fr">Soutenir le projet</span></a>
+      <span><span class="en">MIT license</span><span class="fr">Licence MIT</span></span>
+    </div>
+  </div>
+</footer>
+
+<script>
+  const root = document.documentElement;
+  const show = lang => root.lang = lang;
+  let chosen = null;
+  try { chosen = localStorage.getItem('lang'); } catch (e) {}
+  show(chosen || (navigator.language.startsWith('fr') ? 'fr' : 'en'));
+  document.getElementById('lang').addEventListener('click', () => {
+    show(root.lang === 'fr' ? 'en' : 'fr');
+    try { localStorage.setItem('lang', root.lang); } catch (e) {}
+  });
+</script>
+</body>
+</html>
