@@ -13,6 +13,7 @@ import androidx.lifecycle.lifecycleScope
 import com.raouf.grabit.data.DownloadRepository
 import com.raouf.grabit.data.prefs.UserPreferences
 import com.raouf.grabit.domain.model.isPlaylistUrl
+import androidx.core.content.pm.ShortcutManagerCompat
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -39,7 +40,8 @@ class ShareReceiverActivity : ComponentActivity() {
         // Stays open until the download is scheduled: Android refuses to start one from the background.
         lifecycleScope.launch {
             // Choosing "Grab'it Audio" already says everything; a list or a torrent still asks which files
-            val soundOnly = intent.component?.className?.endsWith(SOUND_ENTRY) == true
+            val soundOnly = intent.component?.className?.endsWith(SOUND_ENTRY) == true ||
+                intent.getStringExtra(ShortcutManagerCompat.EXTRA_SHORTCUT_ID) == SoundShortcut.ID
             if ((soundOnly || prefs.quickMode.first()) && !isPlaylistUrl(url) && !isTorrentLink(url)) {
                 repository.enqueueLink(url, soundOnly)
                 val said = if (soundOnly) R.string.sound_added_to_grabit else R.string.added_to_grabit

@@ -68,6 +68,7 @@ class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        SoundShortcut.publish(this)
 
         // Read initial state synchronously to avoid UI flash
         runBlocking {
