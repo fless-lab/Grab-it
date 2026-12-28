@@ -57,6 +57,8 @@ class MainActivity : FragmentActivity() {
     @Inject lateinit var notifications: EngineNotifications
 
     private var sharedUrl by mutableStateOf<String?>(null)
+    /** Shared to "Grab'it Audio". */
+    private var sharedSound = false
     private var clipboardUrl by mutableStateOf<String?>(null)
     private var themeMode by mutableStateOf(ThemeMode.PHONE)
     private var onboardingDone by mutableStateOf(true)
@@ -106,6 +108,7 @@ class MainActivity : FragmentActivity() {
                             banner = banner,
                             navController = navController,
                             sharedUrl = sharedUrl,
+                            sharedSound = sharedSound,
                             onSharedUrlConsumed = { sharedUrl = null },
                             clipboardUrl = clipboardUrl,
                             onDismissClipboard = { clipboardUrl = null },
@@ -191,6 +194,7 @@ class MainActivity : FragmentActivity() {
                             repository.enqueueLink(deepUrl)
                             Toast.makeText(this@MainActivity, str(R.string.added_to_your_downloads), Toast.LENGTH_SHORT).show()
                         } else {
+                            sharedSound = false
                             sharedUrl = deepUrl
                         }
                     }
@@ -201,6 +205,7 @@ class MainActivity : FragmentActivity() {
         }
 
         if (url.isNullOrBlank()) return
+        sharedSound = intent?.getBooleanExtra(ShareReceiverActivity.EXTRA_SOUND, false) == true
         sharedUrl = url
     }
 

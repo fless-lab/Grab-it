@@ -50,6 +50,7 @@ class ShareReceiverActivity : ComponentActivity() {
                         .setAction(Intent.ACTION_SEND)
                         .setType("text/plain")
                         .putExtra(Intent.EXTRA_TEXT, url)
+                        .putExtra(EXTRA_SOUND, soundOnly)
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
                         .apply { if (url.startsWith("content://")) clipData = ClipData.newRawUri(null, Uri.parse(url)) },
                 )
@@ -58,8 +59,10 @@ class ShareReceiverActivity : ComponentActivity() {
         }
     }
 
-    private companion object {
+    companion object {
+        const val EXTRA_SOUND = "sound_only"
+
         /** The second entry of the share sheet, declared in the manifest. */
-        const val SOUND_ENTRY = ".ShareSoundActivity"
+        private const val SOUND_ENTRY = ".ShareSoundActivity"
     }
 }

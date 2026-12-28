@@ -74,6 +74,9 @@ internal fun isMusicSite(url: String): Boolean {
     return listOf("music.youtube.com", "soundcloud.com", "bandcamp.com", "mixcloud.com", "audiomack.com").any { host == it || host.endsWith(".$it") }
 }
 
+/** Asking for the sound, or coming from where people come for music, starts on the sound. */
+internal fun firstFormat(url: String, soundAsked: Boolean): ListFormat = if (soundAsked || isMusicSite(url)) ListFormat.SOUND else ListFormat.BEST
+
 @HiltViewModel
 class PlaylistViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
@@ -83,6 +86,7 @@ class PlaylistViewModel @Inject constructor(
 
     // Already decoded by the navigation library.
     private val url: String = savedStateHandle.get<String>("url").orEmpty()
+    private val soundAsked = savedStateHandle.get<Boolean>("sound") == true
     private var submitted = false
 
     private val _state = MutableStateFlow(PlaylistState())
@@ -102,7 +106,7 @@ class PlaylistViewModel @Inject constructor(
                     .let { links -> info.entries.indices.filter { info.entries[it].url in links }.toSet() }
                 val state = PlaylistState(
                     isLoading = false, info = info, videosHere = here(sound = false), soundsHere = here(sound = true),
-                    format = if (isMusicSite(url)) ListFormat.SOUND else ListFormat.BEST,
+                    format = firstFormat(url, soundAsked),
                 )
                 // A whole channel is rarely wanted by accident
                 state.copy(selected = if (info.entries.size > CHOSEN_AT_FIRST) emptySet() else state.all - state.here)

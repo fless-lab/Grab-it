@@ -46,7 +46,7 @@ object Routes {
     const val ONBOARDING = "onboarding"
     const val HOME = "home"
     const val PREVIEW = "preview/{url}?referer={referer}&title={title}"
-    const val PLAYLIST = "playlist/{url}"
+    const val PLAYLIST = "playlist/{url}?sound={sound}"
     const val PLAYLIST_DETAIL = "playlist_detail/{playlistId}"
     const val TORRENT = "torrent/{url}"
     const val BROWSER = "browser?url={url}"
@@ -68,16 +68,16 @@ object Routes {
 
     fun search(words: String): String = "search/${Uri.encode(words)}"
 
-    fun playlist(url: String): String =
-        "playlist/${Uri.encode(url)}"
+    fun playlist(url: String, sound: Boolean = false): String =
+        "playlist/${Uri.encode(url)}?sound=$sound"
 
     fun playlistDetail(playlistId: String): String =
         "playlist_detail/${Uri.encode(playlistId)}"
 
     /** Route to the right screen based on URL type */
-    fun forUrl(url: String): String = when {
+    fun forUrl(url: String, sound: Boolean = false): String = when {
         isTorrentLink(url) -> torrent(url)
-        isPlaylistUrl(url) -> playlist(url)
+        isPlaylistUrl(url) -> playlist(url, sound)
         else -> preview(url)
     }
 
@@ -88,6 +88,7 @@ object Routes {
 fun GrabitNavGraph(
     navController: NavHostController,
     sharedUrl: String?,
+    sharedSound: Boolean = false,
     onSharedUrlConsumed: () -> Unit = {},
     clipboardUrl: String? = null,
     onDismissClipboard: () -> Unit = {},
@@ -98,7 +99,7 @@ fun GrabitNavGraph(
     // Handle shared URL at graph level (works from any screen)
     LaunchedEffect(sharedUrl) {
         if (!sharedUrl.isNullOrBlank()) {
-            navController.navigate(Routes.forUrl(sharedUrl))
+            navController.navigate(Routes.forUrl(sharedUrl, sharedSound))
             onSharedUrlConsumed()
         }
     }
@@ -194,7 +195,10 @@ fun GrabitNavGraph(
 
         composable(
             route = Routes.PLAYLIST,
-            arguments = listOf(navArgument("url") { type = NavType.StringType }),
+            arguments = listOf(
+                navArgument("url") { type = NavType.StringType },
+                navArgument("sound") { type = NavType.BoolType; defaultValue = false },
+            ),
         ) {
             PlaylistScreen(
                 onBack = { navController.popBackStack() },
